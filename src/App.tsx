@@ -3,16 +3,18 @@ import { motion } from 'motion/react';
 import {
   ArrowRight,
   Brain,
-  Car,
   Compass,
   Fuel,
+  Heart,
   HeartHandshake,
   Home,
+  Palette,
   Settings,
+  Sparkles,
   Star,
+  Trophy,
   Volume2,
   VolumeX,
-  Wrench,
 } from 'lucide-react';
 import {
   computeNextAdaptiveProgress,
@@ -21,12 +23,19 @@ import {
   unlockOrEquipGarageItem,
 } from './engine/progression';
 import { loadAppState, saveAppState } from './engine/storage';
-import { AppState, AppView, ShasMood } from './engine/types';
-import { playSound, speakArabic, stopSpeech } from './engine/audio';
+import { AppState, AppView, GameItemIcon, ShasMood } from './engine/types';
+import {
+  playDadPraiseOrSpeak,
+  playSound,
+  speakArabic,
+  stopSpeech,
+} from './engine/audio';
 import { CaptainShasSVG, GameItemSVG } from './components/ShasGraphics';
 import { MemoryArena } from './components/MemoryArena';
 import { HeroWorkshop } from './components/HeroWorkshop';
 import { WhyRoad } from './components/WhyRoad';
+import { SmartHeart } from './components/SmartHeart';
+import { CreativeStudio } from './components/CreativeStudio';
 import { RealMissions } from './components/RealMissions';
 import { HeroesGarage } from './components/HeroesGarage';
 import { ParentGateModal } from './components/ParentGateModal';
@@ -35,12 +44,24 @@ import { SleepModeOverlay } from './components/SleepModeOverlay';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallBanner';
 
 const COMPANION_PHRASES = [
-  'أهلاً يا بطل! أنا كابتن شاص، هيا نلعب ونتعلم معاً!',
-  'محركي جاهز للمغامرة! ماذا سنستكشف اليوم؟',
-  'هدف رائع! ذكاؤك يجعلنا نفوز دائماً بالكأس!',
-  'هل أنت مستعد لتحدي الذاكرة في الملعب؟',
-  'أبطال الكرة والشاص يحبون التفكير والنظام!',
+  'أهلاً يا أسامة البطل! هيا نلعب ونتعلم في جزيرة المغامرات!',
+  'سيارتك جاهزة يا أسامة! أي ركن سنستكشف الآن؟',
+  'أنت ذكي ومبدع يا أسامة! اجمع النجوم لتفتح الكنوز!',
+  'هل جربت الرسم في ركن الإبداع أو تحدي الذاكرة؟',
+  'الأبطال يحبون العلم والأخلاق الجميلة ومساعدة بابا وماما!',
 ];
+
+interface PillarCardDef {
+  id: AppView;
+  title: string;
+  subtitle: string;
+  voiceIntro: string;
+  icon: GameItemIcon;
+  ctaLabel: string;
+  cardBg: string;
+  iconBg: string;
+  ctaClass: string;
+}
 
 export default function App() {
   const [appState, setAppState] = useState<AppState>(() => loadAppState());
@@ -97,8 +118,8 @@ export default function App() {
     playSound('whistle', appState.settings.sfxEnabled);
     window.setTimeout(() => playSound('kick', appState.settings.sfxEnabled), 350);
     setCompanionMood('cheering');
-    setBubbleText('صفارة البداية! هيا نحو الفوز!');
-    speakArabic('صفارة البداية! هيا نحو الفوز يا بطل!', appState.settings.voiceEnabled);
+    setBubbleText('صفارة البداية! أحسنت يا أسامة البطل!');
+    playDadPraiseOrSpeak('صفارة البداية! أنت بطل رائع يا أسامة!', appState.settings.voiceEnabled);
     window.setTimeout(() => setCompanionMood('happy'), 1400);
   };
 
@@ -119,6 +140,32 @@ export default function App() {
     });
   };
 
+  const handleExploreComplete = (cardId: string, starsEarned: number) => {
+    awardAndTrack(starsEarned, (prev) => {
+      const completedExploreIds = prev.completedExploreIds.includes(cardId)
+        ? prev.completedExploreIds
+        : [...prev.completedExploreIds, cardId];
+      return {
+        ...prev,
+        completedExploreIds,
+        progress: {
+          ...prev.progress,
+          explore: computeNextAdaptiveProgress(prev.progress.explore, true),
+        },
+      };
+    });
+  };
+
+  const handleGeniusSolved = (starsEarned: number, isCorrect: boolean) => {
+    awardAndTrack(starsEarned, (prev) => ({
+      ...prev,
+      progress: {
+        ...prev.progress,
+        genius: computeNextAdaptiveProgress(prev.progress.genius, isCorrect),
+      },
+    }));
+  };
+
   const handleMemoryComplete = (starsEarned: number, success: boolean) => {
     awardAndTrack(starsEarned, (prev) => ({
       ...prev,
@@ -129,30 +176,31 @@ export default function App() {
     }));
   };
 
-  const handleWorkshopSolved = (starsEarned: number, isCorrect: boolean) => {
-    awardAndTrack(starsEarned, (prev) => ({
-      ...prev,
-      progress: {
-        ...prev.progress,
-        workshop: computeNextAdaptiveProgress(prev.progress.workshop, isCorrect),
-      },
-    }));
-  };
-
-  const handleWhyComplete = (cardId: string, starsEarned: number) => {
+  const handleHeartComplete = (scenarioId: string, starsEarned: number) => {
     awardAndTrack(starsEarned, (prev) => {
-      const completedWhyIds = prev.completedWhyIds.includes(cardId)
-        ? prev.completedWhyIds
-        : [...prev.completedWhyIds, cardId];
+      const completedHeartIds = prev.completedHeartIds.includes(scenarioId)
+        ? prev.completedHeartIds
+        : [...prev.completedHeartIds, scenarioId];
       return {
         ...prev,
-        completedWhyIds,
+        completedHeartIds,
         progress: {
           ...prev.progress,
-          why: computeNextAdaptiveProgress(prev.progress.why, true),
+          heart: computeNextAdaptiveProgress(prev.progress.heart, true),
         },
       };
     });
+  };
+
+  const handleCreativeSave = (starsEarned: number) => {
+    awardAndTrack(starsEarned, (prev) => ({
+      ...prev,
+      creativeDrawingsCount: prev.creativeDrawingsCount + 1,
+      progress: {
+        ...prev.progress,
+        creative: computeNextAdaptiveProgress(prev.progress.creative, true),
+      },
+    }));
   };
 
   const handleMissionComplete = (missionId: string) => {
@@ -208,13 +256,82 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const pillars: PillarCardDef[] = [
+    {
+      id: 'explore',
+      title: 'عالم الاستكشاف',
+      subtitle: `${appState.completedExploreIds.length} / ١٢ اكتشاف`,
+      voiceIntro: 'عالم الاستكشاف! تعرّف على الحيوانات والفضاء والحواس والفواكه والمهن بالصوت والصورة!',
+      icon: 'compass',
+      ctaLabel: 'استكشف الآن',
+      cardBg: 'from-sky-50/95 via-white to-cyan-50/60',
+      iconBg: 'bg-sky-100',
+      ctaClass: 'bg-sky-600 text-white',
+    },
+    {
+      id: 'genius',
+      title: 'العبقري الصغير',
+      subtitle: `مستوى ${appState.progress.genius.level}`,
+      voiceIntro: 'العبقري الصغير! تحديات العد من واحد لعشرة والمقارنات والأنماط الذكية!',
+      icon: 'rocket',
+      ctaLabel: 'ابدأ التحدي',
+      cardBg: 'from-orange-50/95 via-white to-amber-50/60',
+      iconBg: 'bg-orange-100',
+      ctaClass: 'bg-orange-500 text-white',
+    },
+    {
+      id: 'memory',
+      title: 'ملعب الذاكرة',
+      subtitle: `مستوى ${appState.progress.memory.level}`,
+      voiceIntro: 'ملعب الذاكرة والتركيز! طابق الصور المتشابهة واكتشف ماذا اختفى!',
+      icon: 'football',
+      ctaLabel: 'العب الآن',
+      cardBg: 'from-emerald-50/95 via-white to-teal-50/60',
+      iconBg: 'bg-emerald-100',
+      ctaClass: 'bg-emerald-600 text-white',
+    },
+    {
+      id: 'heart',
+      title: 'القلب الذكي',
+      subtitle: `${appState.completedHeartIds.length} / ١٠ مواقف`,
+      voiceIntro: 'القلب الذكي! نتعلم المشاعر الجميلة والآداب الطيبة مع الأصدقاء وبابا وماما!',
+      icon: 'helpFriend',
+      ctaLabel: 'تعلّم الآداب',
+      cardBg: 'from-rose-50/95 via-white to-pink-50/60',
+      iconBg: 'bg-rose-100',
+      ctaClass: 'bg-rose-500 text-white',
+    },
+    {
+      id: 'creative',
+      title: 'ركن الإبداع',
+      subtitle: `${appState.creativeDrawingsCount} لوحة فنية`,
+      voiceIntro: 'ركن الإبداع والتلوين! ارسم بألوانك الجميلة وأختامك الممتعة واربح نجوماً!',
+      icon: 'palette',
+      ctaLabel: 'ارسم ولون',
+      cardBg: 'from-violet-50/95 via-white to-fuchsia-50/60',
+      iconBg: 'bg-violet-100',
+      ctaClass: 'bg-violet-600 text-white',
+    },
+    {
+      id: 'missions',
+      title: 'مهام البطل',
+      subtitle: `${appState.missions.filter((m) => m.completedToday).length} / ${appState.missions.length} اليوم`,
+      voiceIntro: 'مهام البطل الحقيقي في البيت! رتّب ألعابك واغسل أسنانك وساعد بابا وماما!',
+      icon: 'trophy',
+      ctaLabel: 'شاهد المهام',
+      cardBg: 'from-amber-50/95 via-white to-yellow-50/60',
+      iconBg: 'bg-amber-100',
+      ctaClass: 'bg-amber-400 text-stone-950',
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#FBF8F3] text-stone-900 pb-24 md:pb-10">
-      {/* Compact Sticky Top Bar (3 Zones) */}
+    <div className="min-h-screen bg-[#FBF8F3] text-stone-900 pb-24 lg:pb-10">
+      {/* Compact Sticky Top Bar */}
       <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-[#FBF8F3]/92 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          {/* Zone 1: Brand + Back Button when in sub-view */}
-          <div className="flex items-center gap-2.5 shrink-0">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Zone 1: Brand + Back Button */}
+          <div className="flex items-center gap-2 shrink-0">
             {view !== 'home' && (
               <button
                 type="button"
@@ -228,21 +345,26 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigateTo('home')}
-              className="font-display text-lg sm:text-xl font-black tracking-tight text-stone-900 whitespace-nowrap cursor-pointer"
+              className="font-display text-base sm:text-xl font-black tracking-tight text-stone-900 whitespace-nowrap cursor-pointer"
             >
-              كابتن شاص
+              جزيرة أسامة
             </button>
           </div>
 
           {/* Zone 2: Desktop Single-Line Navigation Links */}
-          <nav className="hidden md:flex items-center gap-5 text-sm font-extrabold text-stone-600" aria-label="التنقل الرئيسي">
+          <nav
+            className="hidden lg:flex items-center gap-4 text-sm font-extrabold text-stone-600"
+            aria-label="التنقل الرئيسي"
+          >
             {[
               { id: 'home', label: 'الرئيسية' },
+              { id: 'explore', label: 'الاستكشاف' },
+              { id: 'genius', label: 'العبقري' },
               { id: 'memory', label: 'الذاكرة' },
-              { id: 'workshop', label: 'الورشة' },
-              { id: 'why', label: 'لماذا؟' },
+              { id: 'heart', label: 'القلب' },
+              { id: 'creative', label: 'الإبداع' },
               { id: 'missions', label: 'المهام' },
-              { id: 'garage', label: 'الجراج' },
+              { id: 'treasure', label: 'الكنز' },
             ].map((item) => (
               <button
                 key={item.id}
@@ -259,17 +381,19 @@ export default function App() {
             ))}
           </nav>
 
-          {/* Zone 3: Stars + Voice Toggle + Install + Parent Gate */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div
-              className="flex items-center gap-1.5 px-2.5 py-1 text-amber-700 font-display font-black tabular-nums"
-              aria-label={`عدد النجوم: ${appState.stars}`}
+          {/* Zone 3: Stars + Treasure Quick Button + Voice + Install + Parent Gate */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigateTo('treasure')}
+              aria-label={`كنز الأبطال - عدد النجوم ${appState.stars}`}
+              className="flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-amber-100/80 px-2.5 py-1 text-amber-800 font-display font-black tabular-nums hover:bg-amber-200 cursor-pointer"
             >
               <Star className="h-5 w-5 fill-amber-400 text-amber-500" />
-              <span data-testid="star-count" className="text-lg">
+              <span data-testid="star-count" className="text-base sm:text-lg">
                 {appState.stars}
               </span>
-            </div>
+            </button>
 
             <button
               type="button"
@@ -302,19 +426,19 @@ export default function App() {
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-5 sm:pt-7">
         {view === 'home' && (
           <div className="space-y-7">
-            {/* Focal Hero: Interactive Captain Shas Companion Stage */}
+            {/* Focal Hero: Osama's Reward Vehicle Companion */}
             <section
-              aria-label="رفيقك كابتن شاص"
-              className="clay-card overflow-hidden bg-gradient-to-br from-amber-50 via-[#FFFDF9] to-emerald-50/70 p-5 sm:p-8"
+              aria-label="جزيرة أسامة ومركبة الأبطال"
+              className="clay-card overflow-hidden bg-gradient-to-br from-sky-50/90 via-[#FFFDF9] to-amber-50/85 p-5 sm:p-8"
             >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                {/* Interactive Shas Vehicle */}
+                {/* Interactive Reward Vehicle */}
                 <div className="lg:col-span-6 flex flex-col items-center">
                   <button
                     type="button"
                     onClick={handleTapCompanion}
-                    aria-label="المس كابتن شاص للتفاعل"
-                    className="group relative w-full max-w-[360px] cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 rounded-3xl p-2 transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                    aria-label="المس مركبة الأبطال للتفاعل"
+                    className="group relative w-full max-w-[350px] cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 rounded-3xl p-2 transition-transform hover:scale-[1.02] active:scale-[0.98]"
                   >
                     <CaptainShasSVG
                       companion={appState.companion}
@@ -323,11 +447,11 @@ export default function App() {
                     />
                   </button>
                   <span className="mt-1 text-xs font-extrabold text-stone-500">
-                    اضغط على شاص لتشغيل المحرك!
+                    اضغط على السيارة لتشغيل المحرك وسماع التحية!
                   </span>
                 </div>
 
-                {/* Speech Bubble, Fuel Timer & Companion Actions */}
+                {/* Speech Bubble, Energy Bar & Treasure CTA */}
                 <div className="lg:col-span-6 space-y-5">
                   <motion.div
                     key={bubbleText}
@@ -342,20 +466,20 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => speakArabic(bubbleText, true)}
-                        aria-label="استمع لحديث شاص"
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-2xl bg-amber-400 text-stone-950 shrink-0 cursor-pointer"
+                        aria-label="استمع للرسالة الترحيبية"
+                        className="clay-btn flex min-h-[56px] min-w-[56px] items-center justify-center rounded-full bg-amber-400 text-stone-950 shrink-0 cursor-pointer"
                       >
-                        <Volume2 className="h-5 w-5" />
+                        <Volume2 className="h-6 w-6" />
                       </button>
                     </div>
                   </motion.div>
 
-                  {/* Fuel / Playtime Meter */}
+                  {/* Daily Playtime Energy Meter */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-extrabold text-stone-600">
                       <span className="flex items-center gap-1.5">
                         <Fuel className="h-4 w-4 text-emerald-600" />
-                        طاقة شاص اليوم
+                        طاقة اللعب اليوم
                       </span>
                       <span className="tabular-nums">
                         {remainingMinutes} دقيقة متبقية
@@ -371,140 +495,119 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Primary Companion Controls */}
+                  {/* Primary Treasure & Cheer Actions */}
                   <div className="flex flex-wrap gap-3">
                     <button
                       type="button"
-                      onClick={() => navigateTo('garage')}
-                      className="clay-btn flex min-h-[50px] flex-1 items-center justify-center gap-2 bg-amber-400 px-5 py-3 font-display text-base font-black text-stone-950 cursor-pointer whitespace-nowrap"
+                      onClick={() => navigateTo('treasure')}
+                      className="clay-btn flex min-h-[56px] flex-1 items-center justify-center gap-2 bg-amber-400 px-5 py-3 font-display text-base font-black text-stone-950 cursor-pointer whitespace-nowrap"
                     >
-                      <Car className="h-5 w-5" />
-                      <span>جراج الأبطال</span>
+                      <Trophy className="h-5 w-5" />
+                      <span>كنز الأبطال ({appState.unlockedAchievements.length}/٧)</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleWhistleCheer}
-                      className="clay-btn flex min-h-[50px] flex-1 items-center justify-center gap-2 bg-emerald-600 px-5 py-3 font-display text-base font-black text-white cursor-pointer whitespace-nowrap"
+                      className="clay-btn flex min-h-[56px] flex-1 items-center justify-center gap-2 bg-emerald-600 px-5 py-3 font-display text-base font-black text-white cursor-pointer whitespace-nowrap"
                     >
                       <GameItemSVG icon="football" className="w-6 h-6" />
-                      <span>صفارة الملعب</span>
+                      <span>تشجيع البطل</span>
                     </button>
                   </div>
                 </div>
               </div>
             </section>
 
-            {/* 4 Educational Pillars Grid */}
-            <section aria-label="أركان اللعب والتعلم">
-              <div className="mb-4 flex items-center justify-between">
-                <h1 className="font-display text-2xl font-black text-stone-900">
-                  اختر مغامرتك الآن!
-                </h1>
+            {/* 6 Educational Pillars Adventure Map */}
+            <section aria-label="أركان جزيرة التعلم الستة">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h1 className="font-display text-2xl font-black text-stone-900">
+                    خريطة مغامرات أسامة
+                  </h1>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speakArabic(
+                        'مرحباً يا أسامة! اختر ركناً من خريطة المغامرات: عالم الاستكشاف، العبقري الصغير، ملعب الذاكرة، القلب الذكي، ركن الإبداع، أو مهام البطل!',
+                        true
+                      )
+                    }
+                    aria-label="استمع لأسماء أركان المغامرة"
+                    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-amber-100 text-amber-800 hover:bg-amber-200 cursor-pointer"
+                  >
+                    <Volume2 className="h-5 w-5" />
+                  </button>
+                </div>
                 <span className="text-sm font-bold text-stone-500">
-                  ٤ أركان ذكية للبطل
+                  ٦ أركان صوتية وبصرية
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-                {/* 1. Memory Stadium */}
-                <motion.button
-                  type="button"
-                  whileHover={{ y: -4 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => navigateTo('memory')}
-                  className="clay-card flex flex-col items-center justify-between gap-4 p-6 text-center bg-gradient-to-b from-emerald-50/80 to-white cursor-pointer"
-                >
-                  <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-emerald-100 p-3">
-                    <GameItemSVG icon="football" className="w-full h-full" />
-                  </div>
-                  <div>
-                    <h2 className="font-display text-xl font-black text-stone-900">
-                      ملعب الذاكرة
-                    </h2>
-                    <p className="mt-1 text-sm font-bold text-stone-500">
-                      بطاقات وأضواء · مستوى {appState.progress.memory.level}
-                    </p>
-                  </div>
-                  <span className="clay-btn w-full bg-emerald-600 py-2.5 font-display text-sm font-black text-white">
-                    العب الآن
-                  </span>
-                </motion.button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                {pillars.map((pillar) => (
+                  <motion.article
+                    key={pillar.id}
+                    whileHover={{ y: -4 }}
+                    className={`clay-card flex flex-col justify-between gap-3 p-5 bg-gradient-to-b ${pillar.cardBg}`}
+                  >
+                    {/* Card Header: Progress badge + Audio Intro Button (separate from main button) */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-white/85 px-3 py-1 text-xs font-extrabold text-stone-600 shadow-xs tabular-nums">
+                        {pillar.subtitle}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => speakArabic(pillar.voiceIntro, true)}
+                        aria-label={`استمع لوصف ${pillar.title}`}
+                        className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full bg-white text-amber-700 shadow-sm hover:bg-amber-50 cursor-pointer"
+                      >
+                        <Volume2 className="h-5 w-5" />
+                      </button>
+                    </div>
 
-                {/* 2. Hero Workshop */}
-                <motion.button
-                  type="button"
-                  whileHover={{ y: -4 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => navigateTo('workshop')}
-                  className="clay-card flex flex-col items-center justify-between gap-4 p-6 text-center bg-gradient-to-b from-orange-50/80 to-white cursor-pointer"
-                >
-                  <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-orange-100 p-3">
-                    <GameItemSVG icon="shas" className="w-full h-full" />
-                  </div>
-                  <div>
-                    <h2 className="font-display text-xl font-black text-stone-900">
-                      ورشة الأبطال
-                    </h2>
-                    <p className="mt-1 text-sm font-bold text-stone-500">
-                      الذكاء والمنطق · مستوى {appState.progress.workshop.level}
-                    </p>
-                  </div>
-                  <span className="clay-btn w-full bg-orange-500 py-2.5 font-display text-sm font-black text-white">
-                    ابدأ الألغاز
-                  </span>
-                </motion.button>
-
-                {/* 3. Why Road */}
-                <motion.button
-                  type="button"
-                  whileHover={{ y: -4 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => navigateTo('why')}
-                  className="clay-card flex flex-col items-center justify-between gap-4 p-6 text-center bg-gradient-to-b from-sky-50/80 to-white cursor-pointer"
-                >
-                  <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-sky-100 p-3">
-                    <GameItemSVG icon="compass" className="w-full h-full" />
-                  </div>
-                  <div>
-                    <h2 className="font-display text-xl font-black text-stone-900">
-                      طريق &quot;لماذا؟&quot;
-                    </h2>
-                    <p className="mt-1 text-sm font-bold text-stone-500 tabular-nums">
-                      اكتشفت {appState.completedWhyIds.length} / 5 أسرار
-                    </p>
-                  </div>
-                  <span className="clay-btn w-full bg-sky-600 py-2.5 font-display text-sm font-black text-white">
-                    استكشف
-                  </span>
-                </motion.button>
-
-                {/* 4. Real Hero Missions */}
-                <motion.button
-                  type="button"
-                  whileHover={{ y: -4 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => navigateTo('missions')}
-                  className="clay-card flex flex-col items-center justify-between gap-4 p-6 text-center bg-gradient-to-b from-amber-50/90 to-white cursor-pointer"
-                >
-                  <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-amber-100 p-3">
-                    <GameItemSVG icon="trophy" className="w-full h-full" />
-                  </div>
-                  <div>
-                    <h2 className="font-display text-xl font-black text-stone-900">
-                      مهام البطل
-                    </h2>
-                    <p className="mt-1 text-sm font-bold text-stone-500 tabular-nums">
-                      أنجزت {appState.missions.filter((m) => m.completedToday).length} / {appState.missions.length} اليوم
-                    </p>
-                  </div>
-                  <span className="clay-btn w-full bg-amber-400 py-2.5 font-display text-sm font-black text-stone-950">
-                    شاهد المهام
-                  </span>
-                </motion.button>
+                    {/* Main Touchable Pillar Entry */}
+                    <button
+                      type="button"
+                      onClick={() => navigateTo(pillar.id)}
+                      className="flex flex-1 flex-col items-center justify-between gap-3 text-center cursor-pointer rounded-2xl p-1 focus-visible:outline-2 focus-visible:outline-amber-500"
+                    >
+                      <div className={`flex h-28 w-28 items-center justify-center rounded-3xl ${pillar.iconBg} p-3 shadow-inner`}>
+                        <GameItemSVG icon={pillar.icon} className="w-full h-full" />
+                      </div>
+                      <h2 className="font-display text-xl font-black text-stone-900">
+                        {pillar.title}
+                      </h2>
+                      <span
+                        className={`clay-btn flex min-h-[56px] w-full items-center justify-center px-4 py-2.5 font-display text-base font-black ${pillar.ctaClass}`}
+                      >
+                        {pillar.ctaLabel}
+                      </span>
+                    </button>
+                  </motion.article>
+                ))}
               </div>
             </section>
           </div>
+        )}
+
+        {view === 'explore' && (
+          <WhyRoad
+            completedExploreIds={appState.completedExploreIds}
+            voiceEnabled={appState.settings.voiceEnabled}
+            sfxEnabled={appState.settings.sfxEnabled}
+            onCompleteCard={handleExploreComplete}
+          />
+        )}
+
+        {view === 'genius' && (
+          <HeroWorkshop
+            level={appState.progress.genius.level}
+            voiceEnabled={appState.settings.voiceEnabled}
+            sfxEnabled={appState.settings.sfxEnabled}
+            onSolved={handleGeniusSolved}
+          />
         )}
 
         {view === 'memory' && (
@@ -516,21 +619,21 @@ export default function App() {
           />
         )}
 
-        {view === 'workshop' && (
-          <HeroWorkshop
-            level={appState.progress.workshop.level}
+        {view === 'heart' && (
+          <SmartHeart
+            completedHeartIds={appState.completedHeartIds}
             voiceEnabled={appState.settings.voiceEnabled}
             sfxEnabled={appState.settings.sfxEnabled}
-            onSolved={handleWorkshopSolved}
+            onCompleteScenario={handleHeartComplete}
           />
         )}
 
-        {view === 'why' && (
-          <WhyRoad
-            completedWhyIds={appState.completedWhyIds}
+        {view === 'creative' && (
+          <CreativeStudio
+            drawingsCount={appState.creativeDrawingsCount}
             voiceEnabled={appState.settings.voiceEnabled}
             sfxEnabled={appState.settings.sfxEnabled}
-            onCompleteCard={handleWhyComplete}
+            onSaveDrawing={handleCreativeSave}
           />
         )}
 
@@ -543,7 +646,7 @@ export default function App() {
           />
         )}
 
-        {view === 'garage' && (
+        {view === 'treasure' && (
           <HeroesGarage
             stars={appState.stars}
             companion={appState.companion}
@@ -555,18 +658,19 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Fixed Thumb-Zone Bottom Bar (<= 64px height) */}
+      {/* Mobile & Tablet Fixed Thumb-Zone Bottom Bar (<= 64px height) */}
       <nav
         aria-label="شريط التنقل السفلي"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-16 border-t border-stone-200 bg-[#FBF8F3]/95 backdrop-blur-md"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 border-t border-stone-200 bg-[#FBF8F3]/95 backdrop-blur-md"
       >
-        <div className="grid h-full grid-cols-5 items-center">
+        <div className="grid h-full grid-cols-6 items-center">
           {[
-            { id: 'home', label: 'الرئيسية', Icon: Home },
+            { id: 'home', label: 'الجزيرة', Icon: Home },
+            { id: 'explore', label: 'استكشف', Icon: Compass },
+            { id: 'genius', label: 'العبقري', Icon: Sparkles },
             { id: 'memory', label: 'الذاكرة', Icon: Brain },
-            { id: 'workshop', label: 'الورشة', Icon: Wrench },
-            { id: 'why', label: 'لماذا؟', Icon: Compass },
-            { id: 'missions', label: 'المهام', Icon: HeartHandshake },
+            { id: 'heart', label: 'القلب', Icon: Heart },
+            { id: 'creative', label: 'الإبداع', Icon: Palette },
           ].map(({ id, label, Icon }) => {
             const active = view === id;
             return (
@@ -574,7 +678,7 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => navigateTo(id as AppView)}
-                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 cursor-pointer ${
                   active ? 'text-amber-600' : 'text-stone-500'
                 }`}
               >

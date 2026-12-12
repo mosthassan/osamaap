@@ -1,10 +1,12 @@
 export type AppView =
   | 'home'
+  | 'explore'
+  | 'genius'
   | 'memory'
-  | 'workshop'
-  | 'why'
+  | 'heart'
+  | 'creative'
   | 'missions'
-  | 'garage';
+  | 'treasure';
 
 export type ShasMood = 'happy' | 'excited' | 'thinking' | 'sleepy' | 'cheering';
 
@@ -12,19 +14,21 @@ export type ShasColorId = 'sand' | 'crimson' | 'sky' | 'emerald' | 'rally';
 export type TireId = 'standard' | 'monster' | 'gold';
 export type DecalId = 'none' | 'number10' | 'star' | 'flame';
 export type RoofItemId = 'none' | 'football' | 'trophy' | 'lightbar';
+export type VehicleTypeId = 'shas' | 'racecar';
 
-export type GarageCategory = 'color' | 'tire' | 'decal' | 'roof';
+export type GarageCategory = 'vehicle' | 'color' | 'tire' | 'decal' | 'roof';
 
 export interface GarageItem {
   id: string;
   category: GarageCategory;
   name: string;
   cost: number;
-  value: ShasColorId | TireId | DecalId | RoofItemId;
+  value: VehicleTypeId | ShasColorId | TireId | DecalId | RoofItemId;
   previewHex?: string;
 }
 
 export interface CompanionConfig {
+  vehicle: VehicleTypeId;
   color: ShasColorId;
   tire: TireId;
   decal: DecalId;
@@ -43,7 +47,7 @@ export interface HeroMission {
   id: string;
   title: string;
   voicePrompt: string;
-  icon: 'toys' | 'water' | 'parents' | 'teeth' | 'smile';
+  icon: 'toys' | 'water' | 'parents' | 'teeth' | 'thanks';
   stars: number;
   completedToday: boolean;
 }
@@ -52,7 +56,7 @@ export interface AchievementDef {
   id: string;
   title: string;
   description: string;
-  icon: 'trophy' | 'star' | 'shas' | 'brain' | 'compass' | 'heart';
+  icon: 'trophy' | 'star' | 'shas' | 'brain' | 'compass' | 'heart' | 'palette';
 }
 
 export interface ParentSettings {
@@ -62,15 +66,20 @@ export interface ParentSettings {
 }
 
 export interface AppState {
+  childName: string;
   stars: number;
   totalStarsEarned: number;
   companion: CompanionConfig;
   progress: {
+    explore: AdaptiveProgress;
+    genius: AdaptiveProgress;
     memory: AdaptiveProgress;
-    workshop: AdaptiveProgress;
-    why: AdaptiveProgress;
+    heart: AdaptiveProgress;
+    creative: AdaptiveProgress;
   };
-  completedWhyIds: string[];
+  completedExploreIds: string[];
+  completedHeartIds: string[];
+  creativeDrawingsCount: number;
   missions: HeroMission[];
   unlockedAchievements: string[];
   settings: ParentSettings;
@@ -81,36 +90,56 @@ export interface AppState {
 
 export type GameItemIcon =
   | 'shas'
+  | 'racecar'
   | 'football'
   | 'trophy'
-  | 'trafficLight'
   | 'helmet'
-  | 'whistle'
   | 'tire'
   | 'compass'
-  | 'cone'
-  | 'fuelEmpty'
-  | 'fuelPump'
-  | 'flatTire'
-  | 'airPump'
-  | 'muddyTruck'
-  | 'waterHose'
-  | 'goalNet'
-  | 'nightRoad'
-  | 'headlights'
-  | 'redShas'
-  | 'blueShas'
-  | 'greenBall'
-  | 'yellowCone'
+  | 'lion'
+  | 'camel'
+  | 'elephant'
+  | 'bee'
+  | 'giraffe'
+  | 'cat'
+  | 'turtle'
+  | 'fish'
+  | 'apple'
+  | 'banana'
+  | 'strawberry'
+  | 'watermelon'
+  | 'sun'
+  | 'moon'
+  | 'planet'
+  | 'rocket'
+  | 'cloudRain'
+  | 'eye'
+  | 'ear'
+  | 'doctor'
+  | 'firefighter'
+  | 'starShape'
+  | 'heartShape'
+  | 'triangleShape'
+  | 'circleShape'
+  | 'happyFace'
+  | 'sadFace'
+  | 'angryFace'
+  | 'shareToys'
+  | 'helpFriend'
+  | 'knockDoor'
+  | 'truthful'
+  | 'hugParents'
   | 'toys'
   | 'water'
   | 'parents'
   | 'teeth'
-  | 'smile'
-  | 'engine'
-  | 'sunbeam'
-  | 'airplane'
-  | 'ship';
+  | 'thanks'
+  | 'desert'
+  | 'savanna'
+  | 'sea'
+  | 'hospital'
+  | 'firetruck'
+  | 'palette';
 
 export interface MemoryCardItem {
   uid: string;
@@ -120,42 +149,90 @@ export interface MemoryCardItem {
   matched: boolean;
 }
 
-export type WorkshopMode = 'pattern' | 'odd_one' | 'cause_effect';
+export interface DisappearedRound {
+  id: string;
+  shownItems: { id: string; label: string; icon: GameItemIcon }[];
+  missingItem: { id: string; label: string; icon: GameItemIcon };
+  choices: { id: string; label: string; icon: GameItemIcon; isCorrect: boolean }[];
+}
 
-export interface LogicOption {
+export type GeniusMode = 'counting' | 'compare' | 'logic';
+
+export interface GeniusOption {
   id: string;
   label: string;
-  icon: GameItemIcon;
+  voiceLabel: string;
+  icon?: GameItemIcon;
+  displayNumber?: string;
+  compareVisual?: { icon: GameItemIcon; scale: 'big' | 'small' | 'tall' | 'short'; count?: number };
   isCorrect: boolean;
 }
 
-export interface LogicPuzzle {
+export interface GeniusPuzzle {
   id: string;
-  mode: WorkshopMode;
+  mode: GeniusMode;
   promptAudio: string;
   promptTitle: string;
+  countItems?: { icon: GameItemIcon; count: number };
   sequenceIcons?: (GameItemIcon | 'mystery')[];
-  stimulusIcon?: GameItemIcon;
-  options: LogicOption[];
+  options: GeniusOption[];
   hintIndex: number;
 }
 
-export interface WhyQuizOption {
+export type ExploreTopic =
+  | 'animals'
+  | 'space'
+  | 'body'
+  | 'weather'
+  | 'fruits'
+  | 'jobs';
+
+export interface ExploreOption {
   id: string;
   label: string;
   icon: GameItemIcon;
   isCorrect: boolean;
 }
 
-export interface WhyCard {
+export interface ExploreCard {
   id: string;
+  topic: ExploreTopic;
+  topicLabel: string;
   title: string;
-  shortQuestion: string;
   explanationAudio: string;
-  explanationSteps: string[];
-  diagramType: 'engine' | 'bounce' | 'sky' | 'wing' | 'ship';
+  diagramType:
+    | 'savanna'
+    | 'desert'
+    | 'sun_system'
+    | 'moon_night'
+    | 'sense_eye'
+    | 'sense_ear'
+    | 'rain_cycle'
+    | 'summer_sun'
+    | 'orchard_apple'
+    | 'banana_tree'
+    | 'clinic'
+    | 'fire_station';
+  quizAudio: string;
   quizQuestion: string;
-  quizOptions: WhyQuizOption[];
+  quizOptions: ExploreOption[];
+}
+
+export interface SmartHeartOption {
+  id: string;
+  label: string;
+  icon: GameItemIcon;
+  isCorrect: boolean;
+  feedbackAudio: string;
+}
+
+export interface SmartHeartScenario {
+  id: string;
+  category: 'emotions' | 'manners';
+  title: string;
+  promptAudio: string;
+  sceneIcon: GameItemIcon;
+  options: SmartHeartOption[];
 }
 
 export interface ParentGateChallenge {

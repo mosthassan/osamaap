@@ -5,10 +5,7 @@ export type SoundEffectType =
   | 'chime'
   | 'error'
   | 'fanfare'
-  | 'light_0'
-  | 'light_1'
-  | 'light_2'
-  | 'light_3'
+  | 'stamp'
   | 'sleep';
 
 let audioCtx: AudioContext | null = null;
@@ -40,17 +37,17 @@ export function playSound(type: SoundEffectType, enabled: boolean = true): void 
   const now = ctx.currentTime;
 
   try {
-    if (type === 'kick') {
+    if (type === 'kick' || type === 'stamp') {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(170, now);
-      osc.frequency.exponentialRampToValueAtTime(42, now + 0.16);
-      gain.gain.setValueAtTime(0.42, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.frequency.setValueAtTime(type === 'stamp' ? 320 : 170, now);
+      osc.frequency.exponentialRampToValueAtTime(type === 'stamp' ? 540 : 42, now + 0.14);
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
       osc.connect(gain).connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.19);
+      osc.stop(now + 0.17);
       return;
     }
 
@@ -76,7 +73,7 @@ export function playSound(type: SoundEffectType, enabled: boolean = true): void 
       filter.frequency.linearRampToValueAtTime(320, now + 0.65);
 
       gain.gain.setValueAtTime(0.01, now);
-      gain.gain.linearRampToValueAtTime(0.24, now + 0.12);
+      gain.gain.linearRampToValueAtTime(0.22, now + 0.12);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
 
       osc.connect(filter);
@@ -147,7 +144,7 @@ export function playSound(type: SoundEffectType, enabled: boolean = true): void 
       osc.type = 'sine';
       osc.frequency.setValueAtTime(280, now);
       osc.frequency.exponentialRampToValueAtTime(190, now + 0.22);
-      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.setValueAtTime(0.16, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
       osc.connect(gain).connect(ctx.destination);
       osc.start(now);
@@ -171,7 +168,6 @@ export function playSound(type: SoundEffectType, enabled: boolean = true): void 
         osc.stop(start + duration + 0.02);
       });
 
-      // Applause / stadium cheer burst
       const bufferSize = Math.floor(ctx.sampleRate * 0.45);
       const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
@@ -188,21 +184,6 @@ export function playSound(type: SoundEffectType, enabled: boolean = true): void 
       noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
       noise.connect(bandpass).connect(noiseGain).connect(ctx.destination);
       noise.start(now + 0.25);
-      return;
-    }
-
-    if (type.startsWith('light_')) {
-      const idx = Number(type.split('_')[1]) || 0;
-      const lightFreqs = [440, 554.37, 659.25, 880];
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(lightFreqs[idx % 4], now);
-      gain.gain.setValueAtTime(0.24, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.3);
       return;
     }
 
@@ -235,8 +216,8 @@ export function speakArabic(text: string, enabled: boolean = true): void {
     synth.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'ar-SA';
-    utterance.rate = 0.94;
-    utterance.pitch = 1.12;
+    utterance.rate = 0.88;
+    utterance.pitch = 1.05;
 
     const voices = synth.getVoices();
     const arabicVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
@@ -257,4 +238,136 @@ export function stopSpeech(): void {
       // ignore
     }
   }
+}
+
+// ============================================================================
+// Dad's Recorded Encouragement Clips (IndexedDB Local Persistence)
+// ============================================================================
+
+const DAD_DB_NAME = 'osama_dad_voice_db';
+const DAD_STORE_NAME = 'clips';
+export type DadClipSlot = 'clip_0' | 'clip_1' | 'clip_2';
+export const DAD_CLIP_SLOTS: DadClipSlot[] = ['clip_0', 'clip_1', 'clip_2'];
+
+function openDadVoiceDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined' || !('indexedDB' in window)) {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const req = window.indexedDB.open(DAD_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(DAD_STORE_NAME)) {
+        db.createObjectStore(DAD_STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function saveDadVoiceClip(slot: DadClipSlot, blob: Blob): Promise<void> {
+  const db = await openDadVoiceDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DAD_STORE_NAME, 'readwrite');
+    tx.objectStore(DAD_STORE_NAME).put(blob, slot);
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error);
+    };
+  });
+}
+
+export async function getDadVoiceClip(slot: DadClipSlot): Promise<Blob | null> {
+  try {
+    const db = await openDadVoiceDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(DAD_STORE_NAME, 'readonly');
+      const req = tx.objectStore(DAD_STORE_NAME).get(slot);
+      req.onsuccess = () => {
+        db.close();
+        resolve((req.result as Blob | undefined) ?? null);
+      };
+      req.onerror = () => {
+        db.close();
+        reject(req.error);
+      };
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteDadVoiceClip(slot: DadClipSlot): Promise<void> {
+  try {
+    const db = await openDadVoiceDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(DAD_STORE_NAME, 'readwrite');
+      tx.objectStore(DAD_STORE_NAME).delete(slot);
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function getSavedDadClipSlots(): Promise<Record<DadClipSlot, boolean>> {
+  const result: Record<DadClipSlot, boolean> = {
+    clip_0: false,
+    clip_1: false,
+    clip_2: false,
+  };
+  for (const slot of DAD_CLIP_SLOTS) {
+    const clip = await getDadVoiceClip(slot);
+    result[slot] = clip !== null;
+  }
+  return result;
+}
+
+export async function playDadVoiceBlob(blob: Blob): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  try {
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audio.onended = () => URL.revokeObjectURL(url);
+    audio.onerror = () => URL.revokeObjectURL(url);
+    await audio.play();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function playDadPraiseOrSpeak(
+  fallbackArabicText: string,
+  voiceEnabled: boolean
+): Promise<void> {
+  if (!voiceEnabled) return;
+  try {
+    const availability = await getSavedDadClipSlots();
+    const availableSlots = DAD_CLIP_SLOTS.filter((s) => availability[s]);
+    if (availableSlots.length > 0) {
+      const chosen = availableSlots[Math.floor(Math.random() * availableSlots.length)];
+      const blob = await getDadVoiceClip(chosen);
+      if (blob) {
+        const played = await playDadVoiceBlob(blob);
+        if (played) return;
+      }
+    }
+  } catch {
+    // Fallback to TTS cleanly
+  }
+  speakArabic(fallbackArabicText, voiceEnabled);
 }

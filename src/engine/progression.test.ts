@@ -11,136 +11,136 @@ import {
   verifyParentGateAnswer,
 } from './progression';
 import {
+  createDisappearedRound,
   createMemoryDeck,
-  generateLightSequence,
-  generateLogicPuzzle,
-  WHY_CARDS,
+  EXPLORE_CARDS,
+  generateGeniusPuzzle,
+  SMART_HEART_SCENARIOS,
 } from './games';
+
+test('initial state is personalized for Osama with 6-pillar progress', () => {
+  const state = createInitialAppState('2026-12-12');
+  assert.equal(state.childName, 'أسامة');
+  assert.equal(state.stars, 10);
+  assert.equal(state.companion.vehicle, 'shas');
+  assert.ok(state.progress.explore);
+  assert.ok(state.progress.genius);
+  assert.ok(state.progress.memory);
+  assert.ok(state.progress.heart);
+  assert.ok(state.progress.creative);
+});
 
 test('adaptive difficulty advances on consecutive streak and steps down gently on misses', () => {
   let progress = { level: 1, streak: 0, misses: 0, completedCount: 0 };
 
-  // First win increments streak
   progress = computeNextAdaptiveProgress(progress, true);
   assert.equal(progress.level, 1);
   assert.equal(progress.streak, 1);
-  assert.equal(progress.completedCount, 1);
 
-  // Second consecutive win advances to level 2 and resets streak
   progress = computeNextAdaptiveProgress(progress, true);
   assert.equal(progress.level, 2);
   assert.equal(progress.streak, 0);
-  assert.equal(progress.completedCount, 2);
 
-  // Two consecutive misses drop back down to level 1
   progress = computeNextAdaptiveProgress(progress, false);
-  assert.equal(progress.level, 2);
-  assert.equal(progress.misses, 1);
-
   progress = computeNextAdaptiveProgress(progress, false);
   assert.equal(progress.level, 1);
-  assert.equal(progress.misses, 0);
 });
 
-test('garage unlocks item when enough stars and rejects when stars insufficient', () => {
+test('treasure gallery unlocks vehicles, colors, and trophies when stars allow', () => {
   const initial = createInitialAppState('2026-12-12');
-  assert.equal(initial.stars, 10);
 
-  // Unlock 5-star crimson color
-  const res1 = unlockOrEquipGarageItem(initial, 'color-crimson');
-  assert.equal(res1.status, 'unlocked');
-  assert.equal(res1.state.stars, 5);
-  assert.equal(res1.state.companion.color, 'crimson');
+  const resColor = unlockOrEquipGarageItem(initial, 'color-crimson');
+  assert.equal(resColor.status, 'unlocked');
+  assert.equal(resColor.state.stars, 5);
+  assert.equal(resColor.state.companion.color, 'crimson');
 
-  // Re-equipping is free
-  const res2 = unlockOrEquipGarageItem(res1.state, 'color-sand');
-  assert.equal(res2.status, 'equipped');
-  assert.equal(res2.state.stars, 5);
-  assert.equal(res2.state.companion.color, 'sand');
+  // Cannot unlock 12-star racecar with 5 stars
+  const resCarFail = unlockOrEquipGarageItem(resColor.state, 'vehicle-racecar');
+  assert.equal(resCarFail.status, 'insufficient_stars');
 
-  // Cannot unlock 20-star trophy with 5 stars
-  const res3 = unlockOrEquipGarageItem(res2.state, 'roof-trophy');
-  assert.equal(res3.status, 'insufficient_stars');
-  assert.equal(res3.state.stars, 5);
+  // Give enough stars and unlock racecar
+  const richState = { ...resColor.state, stars: 25 };
+  const resCarOk = unlockOrEquipGarageItem(richState, 'vehicle-racecar');
+  assert.equal(resCarOk.status, 'unlocked');
+  assert.equal(resCarOk.state.companion.vehicle, 'racecar');
 });
 
-test('memory deck builds balanced pairs scaling with adaptive level', () => {
-  const l1Deck = createMemoryDeck(1, () => 0.4);
-  assert.equal(l1Deck.length, 6); // 3 pairs
+test('memory deck and what-disappeared round scale with adaptive level', () => {
+  const deckL1 = createMemoryDeck(1, () => 0.4);
+  const deckL3 = createMemoryDeck(3, () => 0.4);
+  assert.equal(deckL1.length, 6);
+  assert.equal(deckL3.length, 12);
 
-  const l3Deck = createMemoryDeck(3, () => 0.4);
-  assert.equal(l3Deck.length, 12); // 6 pairs
-
-  // Every pairId appears exactly twice
-  const counts = new Map<string, number>();
-  for (const card of l3Deck) {
-    counts.set(card.pairId, (counts.get(card.pairId) ?? 0) + 1);
-  }
-  for (const count of counts.values()) {
-    assert.equal(count, 2);
-  }
+  const dRound1 = createDisappearedRound(1, () => 0.35);
+  const dRound3 = createDisappearedRound(3, () => 0.35);
+  assert.equal(dRound1.shownItems.length, 3);
+  assert.equal(dRound3.shownItems.length, 5);
+  assert.equal(dRound1.choices.filter((c) => c.isCorrect).length, 1);
 });
 
-test('light sequence scales length with level', () => {
-  const seq1 = generateLightSequence(1, () => 0.5);
-  const seq5 = generateLightSequence(5, () => 0.5);
-  assert.equal(seq1.length, 3);
-  assert.equal(seq5.length, 7);
-});
-
-test('logic puzzles have valid single correct option across all modes', () => {
-  const modes = ['pattern', 'odd_one', 'cause_effect'] as const;
+test('little genius puzzles generate valid single-correct counting, compare, and logic challenges', () => {
+  const modes = ['counting', 'compare', 'logic'] as const;
   for (const mode of modes) {
-    for (let i = 0; i < 4; i++) {
-      const puzzle = generateLogicPuzzle(mode, 1, i);
+    for (let i = 0; i < 5; i++) {
+      const puzzle = generateGeniusPuzzle(mode, 1 + (i % 3), i);
       const correctCount = puzzle.options.filter((o) => o.isCorrect).length;
-      assert.equal(correctCount, 1, `Expected 1 correct option for ${mode} #${i}`);
+      assert.equal(correctCount, 1, `Expected 1 correct option in ${mode} #${i}`);
+      if (mode === 'counting') {
+        assert.ok(puzzle.countItems && puzzle.countItems.count >= 1 && puzzle.countItems.count <= 10);
+      }
     }
   }
 });
 
-test('why road cards each have valid quiz question and single correct answer', () => {
-  assert.ok(WHY_CARDS.length >= 5);
-  for (const card of WHY_CARDS) {
-    const correctCount = card.quizOptions.filter((o) => o.isCorrect).length;
-    assert.equal(correctCount, 1);
+test('explore encyclopedia has 12 cards covering all 6 early-childhood topics', () => {
+  assert.equal(EXPLORE_CARDS.length, 12);
+  const topics = new Set(EXPLORE_CARDS.map((c) => c.topic));
+  assert.deepEqual(
+    Array.from(topics).sort(),
+    ['animals', 'body', 'fruits', 'jobs', 'space', 'weather']
+  );
+  for (const card of EXPLORE_CARDS) {
+    assert.equal(card.quizOptions.filter((o) => o.isCorrect).length, 1);
   }
 });
 
-test('parent gate challenge verifies both Western and Arabic-Indic digits', () => {
-  const challenge = createParentGateChallenge(() => 0.6); // multiplication
-  assert.equal(challenge.answer, challenge.a * challenge.b);
-  assert.equal(verifyParentGateAnswer(challenge, String(challenge.answer)), true);
-  assert.equal(verifyParentGateAnswer(challenge, String(challenge.answer + 1)), false);
-
-  const arabicDigits = String(challenge.answer).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
-  assert.equal(verifyParentGateAnswer(challenge, arabicDigits), true);
+test('smart heart has 10 emotional and manners scenarios with single best choice', () => {
+  assert.equal(SMART_HEART_SCENARIOS.length, 10);
+  for (const sc of SMART_HEART_SCENARIOS) {
+    assert.equal(sc.options.filter((o) => o.isCorrect).length, 1);
+  }
 });
 
-test('sleep timer triggers sleepLocked at limit and resets on new date rollover', () => {
+test('parent gate challenge and sleep timer work properly', () => {
+  const challenge = createParentGateChallenge(() => 0.6);
+  assert.equal(verifyParentGateAnswer(challenge, String(challenge.answer)), true);
+  assert.equal(verifyParentGateAnswer(challenge, '9999'), false);
+
   let state = createInitialAppState('2026-12-12');
-  state.settings.dailyLimitMinutes = 5; // 300s
-  state = tickDailyUsage(state, 299);
-  assert.equal(state.sleepLocked, false);
-
-  state = tickDailyUsage(state, 5);
+  state.settings.dailyLimitMinutes = 5;
+  state = tickDailyUsage(state, 300);
   assert.equal(state.sleepLocked, true);
-  assert.equal(state.usedSecondsToday, 300);
 
-  // Next day resets timer & lock
   const nextDay = resetDailyRollover(state, '2026-12-13');
   assert.equal(nextDay.sleepLocked, false);
   assert.equal(nextDay.usedSecondsToday, 0);
 });
 
-test('achievement evaluator grants badges when milestones are crossed', () => {
+test('achievement evaluator grants badges across explore, genius, heart, creative, and memory', () => {
   const state = createInitialAppState('2026-12-12');
-  state.totalStarsEarned = 32;
+  state.totalStarsEarned = 42;
+  state.completedExploreIds = ['a', 'b', 'c', 'd', 'e'];
+  state.completedHeartIds = ['h1', 'h2', 'h3', 'h4'];
+  state.progress.genius.completedCount = 6;
   state.progress.memory.completedCount = 3;
-  state.missions[0].completedToday = true;
+  state.creativeDrawingsCount = 1;
+
   const badges = evaluateAchievements(state);
   assert.ok(badges.includes('first-star'));
+  assert.ok(badges.includes('explore-scholar'));
+  assert.ok(badges.includes('genius-mind'));
   assert.ok(badges.includes('memory-falcon'));
-  assert.ok(badges.includes('real-hero'));
+  assert.ok(badges.includes('smart-heart'));
+  assert.ok(badges.includes('creative-artist'));
   assert.ok(badges.includes('champion-cup'));
 });

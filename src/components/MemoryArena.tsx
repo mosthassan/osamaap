@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Lightbulb, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
-import { createMemoryDeck, generateLightSequence } from '../engine/games';
-import { MemoryCardItem } from '../engine/types';
+import { Eye, Lightbulb, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
+import { createDisappearedRound, createMemoryDeck } from '../engine/games';
+import { DisappearedRound, MemoryCardItem } from '../engine/types';
 import { GameItemSVG } from './ShasGraphics';
-import { playSound, speakArabic } from '../engine/audio';
+import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
 import { ConfettiBurst } from './ConfettiBurst';
 
 interface MemoryArenaProps {
@@ -14,14 +14,7 @@ interface MemoryArenaProps {
   onCompleteRound: (starsEarned: number, success: boolean) => void;
 }
 
-type MemorySubMode = 'cards' | 'lights';
-
-const LIGHT_PADS = [
-  { id: 0, label: 'مصباح ذهبي', bg: 'bg-amber-400', activeBg: 'bg-amber-200 ring-4 ring-amber-300', border: 'border-amber-600' },
-  { id: 1, label: 'كشاف أزرق', bg: 'bg-sky-500', activeBg: 'bg-sky-300 ring-4 ring-sky-200', border: 'border-sky-700' },
-  { id: 2, label: 'ضوء أخضر', bg: 'bg-emerald-500', activeBg: 'bg-emerald-300 ring-4 ring-emerald-200', border: 'border-emerald-700' },
-  { id: 3, label: 'تيربو أحمر', bg: 'bg-rose-500', activeBg: 'bg-rose-300 ring-4 ring-rose-200', border: 'border-rose-700' },
-];
+type MemorySubMode = 'cards' | 'disappeared';
 
 export const MemoryArena: React.FC<MemoryArenaProps> = ({
   level,
@@ -39,12 +32,10 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
   const [celebrationStars, setCelebrationStars] = useState<number | null>(null);
   const idleTimerRef = useRef<number | null>(null);
 
-  // Light Sequence State
-  const [sequence, setSequence] = useState<number[]>(() => generateLightSequence(level));
-  const [playerStep, setPlayerStep] = useState(0);
-  const [activePad, setActivePad] = useState<number | null>(null);
-  const [isShowingSeq, setIsShowingSeq] = useState(false);
-  const [lightStatus, setLightStatus] = useState<'ready' | 'watching' | 'playing' | 'won'>('ready');
+  // What Disappeared State
+  const [dRound, setDRound] = useState<DisappearedRound>(() => createDisappearedRound(level));
+  const [dPhase, setDPhase] = useState<'memorize' | 'guess'>('memorize');
+  const [dWrongId, setDWrongId] = useState<string | null>(null);
 
   const resetCardGame = () => {
     setDeck(createMemoryDeck(level));
@@ -54,25 +45,31 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
     setCelebrationStars(null);
   };
 
+  const startNewDisappeared = () => {
+    const next = createDisappearedRound(level);
+    setDRound(next);
+    setDPhase('memorize');
+    setDWrongId(null);
+    setCelebrationStars(null);
+    speakArabic('ركّز جيداً في الصور يا أسامة! بعد قليل سيختفي واحد منها!', voiceEnabled);
+  };
+
   useEffect(() => {
     if (subMode === 'cards') {
-      speakArabic('ملعب الذاكرة! اقلب بطاقتين متشابهتين لتفوز بالنجوم!', voiceEnabled);
+      speakArabic('ملعب الذاكرة! اقلب بطاقتين متشابهتين يا أسامة!', voiceEnabled);
     } else {
-      speakArabic('لعبة أضواء الشاص! راقب ترتيب الأضواء ثم اضغط مثلها!', voiceEnabled);
+      speakArabic('لعبة ماذا اختفى؟ ركّز في الصور ثم اضغط زر ابدأ الاختبار!', voiceEnabled);
     }
   }, [subMode, voiceEnabled]);
 
-  // Smart 8-second visual hint if child pauses in card game
   useEffect(() => {
     if (subMode !== 'cards' || celebrationStars !== null) return;
     if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
 
     idleTimerRef.current = window.setTimeout(() => {
       const unmatched = deck.find((c) => !c.matched);
-      if (unmatched) {
-        setHintPairId(unmatched.pairId);
-      }
-    }, 8000);
+      if (unmatched) setHintPairId(unmatched.pairId);
+    }, 8500);
 
     return () => {
       if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
@@ -86,6 +83,8 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
 
     setHintPairId(null);
     playSound('kick', sfxEnabled);
+    speakArabic(card.label, voiceEnabled);
+
     const nextFlipped = [...flippedIndices, index];
     setFlippedIndices(nextFlipped);
 
@@ -108,80 +107,46 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
           if (updated.every((c) => c.matched)) {
             const reward = 4 + level;
             playSound('fanfare', sfxEnabled);
-            speakArabic('أحسنت يا بطل! ذاكرتك قوية مثل الصقر!', voiceEnabled);
+            playDadPraiseOrSpeak('أحسنت يا أسامة! ذاكرتك قوية مثل الصقر!', voiceEnabled);
             setCelebrationStars(reward);
             onCompleteRound(reward, true);
           }
-        }, 380);
+        }, 420);
       } else {
         window.setTimeout(() => {
           playSound('error', sfxEnabled);
           setFlippedIndices([]);
           setLocked(false);
-        }, 780);
+        }, 820);
       }
     }
   };
 
-  // Light Sequence Playback
-  const startLightSequence = (customSeq?: number[]) => {
-    const seqToPlay = customSeq || generateLightSequence(level);
-    setSequence(seqToPlay);
-    setPlayerStep(0);
-    setLightStatus('watching');
-    setIsShowingSeq(true);
-
-    seqToPlay.forEach((padId, i) => {
-      window.setTimeout(() => {
-        setActivePad(padId);
-        playSound(`light_${padId}` as 'light_0', sfxEnabled);
-        window.setTimeout(() => {
-          setActivePad(null);
-          if (i === seqToPlay.length - 1) {
-            setIsShowingSeq(false);
-            setLightStatus('playing');
-          }
-        }, 420);
-      }, i * 680 + 250);
-    });
+  const handleHideOne = () => {
+    playSound('whistle', sfxEnabled);
+    setDPhase('guess');
+    speakArabic('توقّف! ماذا اختفى من الصور يا أسامة؟', voiceEnabled);
   };
 
-  const handlePadTap = (padId: number) => {
-    if (isShowingSeq || lightStatus !== 'playing') return;
-
-    setActivePad(padId);
-    playSound(`light_${padId}` as 'light_0', sfxEnabled);
-    window.setTimeout(() => setActivePad(null), 240);
-
-    if (sequence[playerStep] === padId) {
-      const nextStep = playerStep + 1;
-      if (nextStep >= sequence.length) {
-        const reward = 4 + level;
-        setLightStatus('won');
-        playSound('fanfare', sfxEnabled);
-        speakArabic('رائع! أضواء الشاص تلمع بذكائك!', voiceEnabled);
-        setCelebrationStars(reward);
-        onCompleteRound(reward, true);
-      } else {
-        setPlayerStep(nextStep);
-      }
+  const handleDisappearedGuess = (choice: DisappearedRound['choices'][number]) => {
+    if (choice.isCorrect) {
+      playSound('fanfare', sfxEnabled);
+      playDadPraiseOrSpeak(`رائع يا أسامة! لقد اختفى ${choice.label}!`, voiceEnabled);
+      const reward = 4 + level;
+      setCelebrationStars(reward);
+      onCompleteRound(reward, true);
     } else {
+      setDWrongId(choice.id);
       playSound('error', sfxEnabled);
-      speakArabic('قريباً يا بطل! لنشاهد الأضواء مرة أخرى!', voiceEnabled);
+      speakArabic(`لا، هذه ${choice.label}. حاول تذكّر الصورة التي اختفت!`, voiceEnabled);
       onCompleteRound(0, false);
-      window.setTimeout(() => startLightSequence(sequence), 700);
     }
   };
 
-  const gridColsClass =
-    deck.length <= 6
-      ? 'grid-cols-3'
-      : deck.length <= 8
-        ? 'grid-cols-4'
-        : 'grid-cols-4';
+  const gridColsClass = deck.length <= 6 ? 'grid-cols-3' : 'grid-cols-4';
 
   return (
-    <section className="space-y-5" aria-label="ملعب الذاكرة">
+    <section className="space-y-5" aria-label="ملعب الذاكرة والتركيز">
       {/* Header Strip */}
       <div className="clay-card p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -191,21 +156,23 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
               speakArabic(
                 subMode === 'cards'
                   ? 'اقلب بطاقتين متشابهتين لتفوز بالنجوم!'
-                  : 'اضغط ابدأ وراقب ترتيب أضواء الشاص!',
+                  : dPhase === 'memorize'
+                    ? 'احفظ الصور جيداً ثم اضغط إخفاء صورة!'
+                    : 'ماذا اختفى من الصور؟ اضغط على الصورة الصحيحة!',
                 true
               )
             }
-            aria-label="استمع للتعليمات"
-            className="clay-btn flex h-12 w-12 items-center justify-center bg-amber-400 text-stone-900 cursor-pointer shrink-0"
+            aria-label="إعادة نطق التعليمات"
+            className="clay-btn flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white cursor-pointer shrink-0"
           >
-            <Volume2 className="h-6 w-6" />
+            <Volume2 className="h-7 w-7" />
           </button>
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-black text-stone-900">
-              ملعب الذاكرة
+              ملعب الذاكرة والتركيز
             </h2>
             <p className="text-sm font-bold text-stone-500">
-              المستوى الذكي {level} · تدرّج تلقائي
+              المستوى {level} · حيوانات وفواكه وفضاء
             </p>
           </div>
         </div>
@@ -218,7 +185,7 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
               setSubMode('cards');
               resetCardGame();
             }}
-            className={`min-h-[44px] rounded-2xl px-4 py-2 text-sm font-extrabold transition-all whitespace-nowrap cursor-pointer ${
+            className={`min-h-[48px] rounded-2xl px-4 py-2 text-sm font-extrabold transition-all whitespace-nowrap cursor-pointer ${
               subMode === 'cards'
                 ? 'bg-emerald-600 text-white shadow-md'
                 : 'text-stone-700 hover:bg-white/60'
@@ -229,17 +196,16 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
           <button
             type="button"
             onClick={() => {
-              setSubMode('lights');
-              setLightStatus('ready');
-              setSequence(generateLightSequence(level));
+              setSubMode('disappeared');
+              startNewDisappeared();
             }}
-            className={`min-h-[44px] rounded-2xl px-4 py-2 text-sm font-extrabold transition-all whitespace-nowrap cursor-pointer ${
-              subMode === 'lights'
+            className={`min-h-[48px] rounded-2xl px-4 py-2 text-sm font-extrabold transition-all whitespace-nowrap cursor-pointer ${
+              subMode === 'disappeared'
                 ? 'bg-sky-600 text-white shadow-md'
                 : 'text-stone-700 hover:bg-white/60'
             }`}
           >
-            أضواء الشاص
+            ماذا اختفى؟
           </button>
         </div>
       </div>
@@ -258,7 +224,8 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
                   const unmatched = deck.find((c) => !c.matched);
                   if (unmatched) setHintPairId(unmatched.pairId);
                 }}
-                className="clay-tile flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-amber-700 cursor-pointer"
+                aria-label="تلميح"
+                className="clay-tile flex min-h-[48px] items-center gap-1.5 px-4 py-2 text-xs font-extrabold text-amber-700 cursor-pointer"
               >
                 <Lightbulb className="h-4 w-4" />
                 <span>تلميح</span>
@@ -266,7 +233,7 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
               <button
                 type="button"
                 onClick={resetCardGame}
-                className="clay-tile flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-stone-700 cursor-pointer"
+                className="clay-tile flex min-h-[48px] items-center gap-1.5 px-4 py-2 text-xs font-extrabold text-stone-700 cursor-pointer"
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>جولة جديدة</span>
@@ -286,12 +253,12 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
                   whileTap={{ scale: 0.94 }}
                   onClick={() => handleCardFlip(idx)}
                   aria-label={isRevealed ? card.label : `بطاقة رقم ${idx + 1}`}
-                  className={`clay-tile relative flex aspect-square min-h-[82px] flex-col items-center justify-center p-2 cursor-pointer transition-colors ${
+                  className={`clay-tile relative flex aspect-square min-h-[88px] flex-col items-center justify-center p-2 cursor-pointer transition-colors ${
                     card.matched
                       ? 'bg-emerald-50 border-emerald-400'
                       : isRevealed
                         ? 'bg-amber-50 border-amber-400'
-                        : 'bg-gradient-to-br from-amber-400 to-orange-500 border-amber-600'
+                        : 'bg-gradient-to-br from-emerald-500 to-teal-600 border-emerald-700'
                   } ${isHinted ? 'hint-pulse' : ''}`}
                 >
                   {isRevealed ? (
@@ -300,8 +267,8 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
                       animate={{ scale: 1, opacity: 1 }}
                       className="flex flex-col items-center gap-1"
                     >
-                      <GameItemSVG icon={card.icon} className="w-12 h-12 sm:w-14 sm:h-14" />
-                      <span className="text-[11px] font-extrabold text-stone-700 leading-none">
+                      <GameItemSVG icon={card.icon} className="w-14 h-14 sm:w-16 sm:h-16" />
+                      <span className="text-xs font-extrabold text-stone-800 leading-none">
                         {card.label}
                       </span>
                     </motion.div>
@@ -320,69 +287,103 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
         </div>
       )}
 
-      {/* Mode 2: Light & Sound Sequence */}
-      {subMode === 'lights' && (
-        <div className="clay-card p-6 text-center max-w-xl mx-auto">
-          <div className="mb-5 flex flex-col items-center gap-2">
-            <p className="font-display text-lg font-extrabold text-stone-800">
-              {lightStatus === 'ready' && 'اضغط "شغّل الأضواء" وركّز جيداً!'}
-              {lightStatus === 'watching' && 'راقب تسلسل الأضواء والأصوات...'}
-              {lightStatus === 'playing' && `دورك الآن! (${playerStep} / ${sequence.length})`}
-              {lightStatus === 'won' && 'بطل الأضواء!'}
-            </p>
-            {lightStatus === 'ready' && (
+      {/* Mode 2: What Disappeared? */}
+      {subMode === 'disappeared' && (
+        <div className="clay-card p-6 text-center max-w-2xl mx-auto space-y-6">
+          {dPhase === 'memorize' ? (
+            <>
+              <div className="flex items-center justify-center gap-2 text-sky-700">
+                <Eye className="h-6 w-6" />
+                <h3 className="font-display text-xl font-black">
+                  احفظ هذه الصور جيداً!
+                </h3>
+              </div>
+
+              <div className="clay-inset flex flex-wrap items-center justify-center gap-4 p-6">
+                {dRound.shownItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => speakArabic(item.label, true)}
+                    aria-label={item.label}
+                    className="clay-tile flex h-24 w-24 flex-col items-center justify-center gap-1 p-3 cursor-pointer"
+                  >
+                    <GameItemSVG icon={item.icon} className="w-14 h-14" />
+                    <span className="text-xs font-extrabold text-stone-700">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+
               <button
                 type="button"
-                onClick={() => startLightSequence()}
-                className="clay-btn bg-sky-600 px-8 py-3 font-display text-lg font-black text-white cursor-pointer"
+                onClick={handleHideOne}
+                className="clay-btn min-h-[56px] bg-sky-600 px-8 py-3.5 font-display text-lg font-black text-white cursor-pointer"
               >
-                شغّل الأضواء!
+                جاهز! أخفِ صورة واحدة
               </button>
-            )}
-          </div>
+            </>
+          ) : (
+            <>
+              <h3 className="font-display text-2xl font-black text-stone-900">
+                ماذا اختفى يا أسامة؟
+              </h3>
 
-          <div className="grid grid-cols-2 gap-4 max-w-md mx-auto">
-            {LIGHT_PADS.map((pad) => {
-              const isLit = activePad === pad.id;
-              return (
-                <motion.button
-                  key={pad.id}
-                  type="button"
-                  whileTap={{ scale: 0.94 }}
-                  disabled={isShowingSeq || lightStatus === 'ready'}
-                  onClick={() => handlePadTap(pad.id)}
-                  aria-label={pad.label}
-                  className={`clay-btn flex min-h-[115px] flex-col items-center justify-center gap-2 border-b-4 p-4 text-white cursor-pointer disabled:opacity-75 ${
-                    isLit ? pad.activeBg : pad.bg
-                  } ${pad.border}`}
-                >
-                  <div
-                    className={`h-9 w-9 rounded-full border-2 border-white/80 transition-transform ${
-                      isLit ? 'scale-125 bg-white' : 'bg-white/30'
+              {/* Remaining items + Mystery box */}
+              <div className="clay-inset flex flex-wrap items-center justify-center gap-3 p-5">
+                {dRound.shownItems.map((item) =>
+                  item.id === dRound.missingItem.id ? (
+                    <div
+                      key={item.id}
+                      className="flex h-20 w-20 items-center justify-center rounded-2xl border-3 border-dashed border-amber-500 bg-amber-100"
+                    >
+                      <span className="font-display text-4xl font-black text-amber-600">؟</span>
+                    </div>
+                  ) : (
+                    <div
+                      key={item.id}
+                      className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white p-2 shadow-sm"
+                    >
+                      <GameItemSVG icon={item.icon} className="w-14 h-14" />
+                    </div>
+                  )
+                )}
+              </div>
+
+              {/* 3 Visual Choices */}
+              <div className="grid grid-cols-3 gap-4">
+                {dRound.choices.map((choice) => (
+                  <motion.button
+                    key={choice.id}
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    onClick={() => handleDisappearedGuess(choice)}
+                    aria-label={choice.label}
+                    className={`clay-tile flex min-h-[130px] flex-col items-center justify-center gap-2 p-4 cursor-pointer ${
+                      dWrongId === choice.id ? 'bg-rose-50 border-rose-400' : 'hover:bg-sky-50'
                     }`}
-                  />
-                  <span className="font-display text-sm font-black drop-shadow-sm">
-                    {pad.label}
-                  </span>
-                </motion.button>
-              );
-            })}
-          </div>
+                  >
+                    <GameItemSVG icon={choice.icon} className="w-18 h-18" />
+                    <span className="font-display text-sm font-extrabold text-stone-800">
+                      {choice.label}
+                    </span>
+                  </motion.button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       )}
 
       <ConfettiBurst
         visible={celebrationStars !== null}
         starsEarned={celebrationStars ?? 0}
-        title="ذاكرة بطل خارق!"
-        subtitle="لقد اجتزت تحدي ملعب الذاكرة بنجاح!"
+        title="تركيز بطل خارق!"
+        subtitle="فزت بنجوم جديدة من ملعب الذاكرة والتركيز!"
         onContinue={() => {
           if (subMode === 'cards') {
             resetCardGame();
           } else {
-            setCelebrationStars(null);
-            setLightStatus('ready');
-            setSequence(generateLightSequence(level));
+            startNewDisappeared();
           }
         }}
       />

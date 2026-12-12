@@ -1,10 +1,16 @@
 import {
+  DisappearedRound,
+  ExploreCard,
   GameItemIcon,
-  LogicPuzzle,
+  GeniusMode,
+  GeniusPuzzle,
   MemoryCardItem,
-  WhyCard,
-  WorkshopMode,
+  SmartHeartScenario,
 } from './types';
+
+// ============================================================================
+// 1. Memory & Focus Arena (Animals, Fruits, Space, Geometric Shapes, Balls)
+// ============================================================================
 
 interface CardTemplate {
   pairId: string;
@@ -12,15 +18,23 @@ interface CardTemplate {
   icon: GameItemIcon;
 }
 
-const MEMORY_POOL: CardTemplate[] = [
-  { pairId: 'shas', label: 'سيارة شاص', icon: 'shas' },
-  { pairId: 'football', label: 'كرة القدم', icon: 'football' },
-  { pairId: 'trophy', label: 'كأس الذهب', icon: 'trophy' },
-  { pairId: 'traffic', label: 'إشارة المرور', icon: 'trafficLight' },
-  { pairId: 'helmet', label: 'خوذة السباق', icon: 'helmet' },
-  { pairId: 'whistle', label: 'صفارة الحكم', icon: 'whistle' },
-  { pairId: 'tire', label: 'إطار قوي', icon: 'tire' },
-  { pairId: 'compass', label: 'بوصلة الصحراء', icon: 'compass' },
+export const MEMORY_POOL: CardTemplate[] = [
+  { pairId: 'lion', label: 'أسد', icon: 'lion' },
+  { pairId: 'camel', label: 'جمل', icon: 'camel' },
+  { pairId: 'elephant', label: 'فيل', icon: 'elephant' },
+  { pairId: 'fish', label: 'سمكة', icon: 'fish' },
+  { pairId: 'apple', label: 'تفاحة', icon: 'apple' },
+  { pairId: 'banana', label: 'موزة', icon: 'banana' },
+  { pairId: 'strawberry', label: 'فراولة', icon: 'strawberry' },
+  { pairId: 'watermelon', label: 'بطيخ', icon: 'watermelon' },
+  { pairId: 'sun', label: 'شمس', icon: 'sun' },
+  { pairId: 'moon', label: 'قمر', icon: 'moon' },
+  { pairId: 'rocket', label: 'صاروخ', icon: 'rocket' },
+  { pairId: 'planet', label: 'كوكب', icon: 'planet' },
+  { pairId: 'star', label: 'نجمة', icon: 'starShape' },
+  { pairId: 'heart', label: 'قلب', icon: 'heartShape' },
+  { pairId: 'triangle', label: 'مثلث', icon: 'triangleShape' },
+  { pairId: 'football', label: 'كرة قدم', icon: 'football' },
 ];
 
 export function shuffleArray<T>(items: T[], randomFn: () => number = Math.random): T[] {
@@ -67,276 +81,530 @@ export function createMemoryDeck(
   return shuffleArray(deck, randomFn);
 }
 
-export function generateLightSequence(
+export function createDisappearedRound(
   level: number,
   randomFn: () => number = Math.random
-): number[] {
-  const length = Math.min(7, 2 + level); // L1=3, L2=4, L3=5, L4=6, L5=7
-  const seq: number[] = [];
-  for (let i = 0; i < length; i++) {
-    seq.push(Math.floor(randomFn() * 4));
-  }
-  return seq;
+): DisappearedRound {
+  const itemCount = Math.min(5, 2 + level); // L1=3, L2=4, L3+=5
+  const pool = shuffleArray(MEMORY_POOL, randomFn);
+  const shownItems = pool.slice(0, itemCount).map((t) => ({
+    id: t.pairId,
+    label: t.label,
+    icon: t.icon,
+  }));
+
+  const missingIdx = Math.floor(randomFn() * shownItems.length);
+  const missingItem = shownItems[missingIdx];
+  const distractors = pool
+    .slice(itemCount, itemCount + 2)
+    .map((t) => ({ id: t.pairId, label: t.label, icon: t.icon, isCorrect: false }));
+
+  const choices = shuffleArray(
+    [{ ...missingItem, isCorrect: true }, ...distractors],
+    randomFn
+  );
+
+  return {
+    id: `disappeared-${level}-${missingItem.id}-${Math.floor(randomFn() * 1000)}`,
+    shownItems,
+    missingItem,
+    choices,
+  };
 }
 
-const PATTERN_PUZZLES: Omit<LogicPuzzle, 'id'>[] = [
-  // Level 1: Simple ABAB
+// ============================================================================
+// 2. Little Genius (Counting 1..10, Comparisons, Patterns & Odd-One-Out)
+// ============================================================================
+
+const ARABIC_NUM_WORDS = [
+  'صفر',
+  'واحد',
+  'اثنان',
+  'ثلاثة',
+  'أربعة',
+  'خمسة',
+  'ستة',
+  'سبعة',
+  'ثمانية',
+  'تسعة',
+  'عشرة',
+];
+
+const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩', '١٠'];
+
+const COUNTING_THEMES: { icon: GameItemIcon; singular: string; plural: string }[] = [
+  { icon: 'apple', singular: 'تفاحة', plural: 'تفاحات' },
+  { icon: 'starShape', singular: 'نجمة', plural: 'نجوم' },
+  { icon: 'football', singular: 'كرة', plural: 'كرات' },
+  { icon: 'banana', singular: 'موزة', plural: 'موزات' },
+  { icon: 'rocket', singular: 'صاروخ', plural: 'صواريخ' },
+  { icon: 'fish', singular: 'سمكة', plural: 'أسماك' },
+];
+
+const COMPARE_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   {
-    mode: 'pattern',
-    promptTitle: 'ما هي الصورة التالية في الصف؟',
-    promptAudio: 'انظر للترتيب يا بطل! شاص، ثم كرة، شاص، ثم كرة... ماذا يأتي بعدها؟',
-    sequenceIcons: ['shas', 'football', 'shas', 'football', 'mystery'],
+    mode: 'compare',
+    promptTitle: 'أيهما أكبر حجماً؟',
+    promptAudio: 'انظر يا أسامة! أيهما أكبر حجماً: الفيل أم النحلة؟',
     options: [
-      { id: 'opt-1', label: 'شاص', icon: 'shas', isCorrect: true },
-      { id: 'opt-2', label: 'كرة', icon: 'football', isCorrect: false },
-      { id: 'opt-3', label: 'كأس', icon: 'trophy', isCorrect: false },
+      { id: 'c-1', label: 'الفيل', voiceLabel: 'الفيل كبير', compareVisual: { icon: 'elephant', scale: 'big' }, isCorrect: true },
+      { id: 'c-2', label: 'النحلة', voiceLabel: 'النحلة صغيرة', compareVisual: { icon: 'bee', scale: 'small' }, isCorrect: false },
     ],
     hintIndex: 0,
   },
   {
-    mode: 'pattern',
-    promptTitle: 'أكمل مسار الأبطال!',
-    promptAudio: 'قمع برتقالي، إطار، قمع برتقالي، إطار... ماذا نضع الآن؟',
-    sequenceIcons: ['cone', 'tire', 'cone', 'tire', 'mystery'],
+    mode: 'compare',
+    promptTitle: 'أيهما أطول رقبة؟',
+    promptAudio: 'أيهما أطول يا أسامة: الزرافة أم القطة؟',
     options: [
-      { id: 'opt-1', label: 'إطار', icon: 'tire', isCorrect: false },
-      { id: 'opt-2', label: 'قمع', icon: 'cone', isCorrect: true },
-      { id: 'opt-3', label: 'صفارة', icon: 'whistle', isCorrect: false },
-    ],
-    hintIndex: 1,
-  },
-  // Level 2+: AABB or ABC
-  {
-    mode: 'pattern',
-    promptTitle: 'رتّب سيارات السباق!',
-    promptAudio: 'شاص أحمر، شاص أحمر، شاص أزرق، شاص أزرق، شاص أحمر... من التالي؟',
-    sequenceIcons: ['redShas', 'redShas', 'blueShas', 'blueShas', 'redShas', 'mystery'],
-    options: [
-      { id: 'opt-1', label: 'شاص أزرق', icon: 'blueShas', isCorrect: false },
-      { id: 'opt-2', label: 'شاص أحمر', icon: 'redShas', isCorrect: true },
-      { id: 'opt-3', label: 'كرة خضراء', icon: 'greenBall', isCorrect: false },
+      { id: 'c-1', label: 'القطة', voiceLabel: 'القطة قصيرة', compareVisual: { icon: 'cat', scale: 'short' }, isCorrect: false },
+      { id: 'c-2', label: 'الزرافة', voiceLabel: 'الزرافة طويلة', compareVisual: { icon: 'giraffe', scale: 'tall' }, isCorrect: true },
     ],
     hintIndex: 1,
   },
   {
-    mode: 'pattern',
-    promptTitle: 'أكمل سلسلة الفوز!',
-    promptAudio: 'كرة، كأس، شاص... كرة، كأس... ماذا ينقص النهاية؟',
-    sequenceIcons: ['football', 'trophy', 'shas', 'football', 'trophy', 'mystery'],
+    mode: 'compare',
+    promptTitle: 'أيهما أسرع في السباق؟',
+    promptAudio: 'فكّر يا عبقري! أيهما أسرع: الصاروخ أم السلحفاة؟',
     options: [
-      { id: 'opt-1', label: 'شاص', icon: 'shas', isCorrect: true },
-      { id: 'opt-2', label: 'خوذة', icon: 'helmet', isCorrect: false },
-      { id: 'opt-3', label: 'كرة', icon: 'football', isCorrect: false },
+      { id: 'c-1', label: 'الصاروخ', voiceLabel: 'الصاروخ سريع جداً', icon: 'rocket', isCorrect: true },
+      { id: 'c-2', label: 'السلحفاة', voiceLabel: 'السلحفاة بطيئة', icon: 'turtle', isCorrect: false },
+    ],
+    hintIndex: 0,
+  },
+  {
+    mode: 'compare',
+    promptTitle: 'أيهما أصغر حجماً؟',
+    promptAudio: 'انتبه للسؤال! أيهما أصغر حجماً: القمر أم التفاحة؟',
+    options: [
+      { id: 'c-1', label: 'التفاحة', voiceLabel: 'التفاحة صغيرة', compareVisual: { icon: 'apple', scale: 'small' }, isCorrect: true },
+      { id: 'c-2', label: 'القمر', voiceLabel: 'القمر كبير', compareVisual: { icon: 'moon', scale: 'big' }, isCorrect: false },
+    ],
+    hintIndex: 0,
+  },
+  {
+    mode: 'compare',
+    promptTitle: 'أيهما أكثر عدداً؟',
+    promptAudio: 'عدّ جيداً! أيهما أكثر عدداً: خمس نجوم أم نجمتان؟',
+    options: [
+      { id: 'c-1', label: 'خمس نجوم', voiceLabel: 'خمس نجوم أكثر', compareVisual: { icon: 'starShape', scale: 'big', count: 5 }, isCorrect: true },
+      { id: 'c-2', label: 'نجمتان', voiceLabel: 'نجمتان أقل', compareVisual: { icon: 'starShape', scale: 'small', count: 2 }, isCorrect: false },
     ],
     hintIndex: 0,
   },
 ];
 
-const ODD_ONE_PUZZLES: Omit<LogicPuzzle, 'id'>[] = [
+const LOGIC_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   {
-    mode: 'odd_one',
-    promptTitle: 'اكتشف الشيء المختلف!',
-    promptAudio: 'ثلاثة أشياء تستخدم في السفر والسيارات، وواحد فقط للعب في الملعب! أين المختلف؟',
+    mode: 'logic',
+    promptTitle: 'أكمل النمط!',
+    promptAudio: 'انظر يا أسامة! تفاحة، موزة، تفاحة، موزة... ماذا يأتي بعدها؟',
+    sequenceIcons: ['apple', 'banana', 'apple', 'banana', 'mystery'],
     options: [
-      { id: 'odd-1', label: 'شاص', icon: 'shas', isCorrect: false },
-      { id: 'odd-2', label: 'إطار', icon: 'tire', isCorrect: false },
-      { id: 'odd-3', label: 'كرة قدم', icon: 'football', isCorrect: true },
-      { id: 'odd-4', label: 'إشارة مرور', icon: 'trafficLight', isCorrect: false },
+      { id: 'l-1', label: 'تفاحة', voiceLabel: 'تفاحة', icon: 'apple', isCorrect: true },
+      { id: 'l-2', label: 'موزة', voiceLabel: 'موزة', icon: 'banana', isCorrect: false },
+      { id: 'l-3', label: 'أسد', voiceLabel: 'أسد', icon: 'lion', isCorrect: false },
+    ],
+    hintIndex: 0,
+  },
+  {
+    mode: 'logic',
+    promptTitle: 'اكتشف المختلف!',
+    promptAudio: 'ثلاثة من الفواكه اللذيذة وواحد حيوان! أين المختلف؟',
+    options: [
+      { id: 'l-1', label: 'تفاحة', voiceLabel: 'تفاحة', icon: 'apple', isCorrect: false },
+      { id: 'l-2', label: 'فراولة', voiceLabel: 'فراولة', icon: 'strawberry', isCorrect: false },
+      { id: 'l-3', label: 'أسد', voiceLabel: 'أسد', icon: 'lion', isCorrect: true },
+      { id: 'l-4', label: 'بطيخ', voiceLabel: 'بطيخ', icon: 'watermelon', isCorrect: false },
     ],
     hintIndex: 2,
   },
   {
-    mode: 'odd_one',
-    promptTitle: 'من لا ينتمي للمجموعة؟',
-    promptAudio: 'انتبه جيداً! ثلاثة في الملعب وواحد في الطريق!',
+    mode: 'logic',
+    promptTitle: 'أكمل سلسلة الفضاء!',
+    promptAudio: 'شمس، قمر، شمس، قمر... ما الذي ينقص النهاية؟',
+    sequenceIcons: ['sun', 'moon', 'sun', 'moon', 'mystery'],
     options: [
-      { id: 'odd-1', label: 'كرة قدم', icon: 'football', isCorrect: false },
-      { id: 'odd-2', label: 'صفارة الحكم', icon: 'whistle', isCorrect: false },
-      { id: 'odd-3', label: 'مضخة وقود', icon: 'fuelPump', isCorrect: true },
-      { id: 'odd-4', label: 'كأس البطولة', icon: 'trophy', isCorrect: false },
-    ],
-    hintIndex: 2,
-  },
-  {
-    mode: 'odd_one',
-    promptTitle: 'أي شكل يختلف في اللون أو النوع؟',
-    promptAudio: 'انظر للأشكال الأربعة واختر الشيء المختلف يا بطل!',
-    options: [
-      { id: 'odd-1', label: 'شاص أحمر', icon: 'redShas', isCorrect: false },
-      { id: 'odd-2', label: 'طائرة', icon: 'airplane', isCorrect: true },
-      { id: 'odd-3', label: 'شاص أزرق', icon: 'blueShas', isCorrect: false },
-      { id: 'odd-4', label: 'شاص صحراوي', icon: 'shas', isCorrect: false },
-    ],
-    hintIndex: 1,
-  },
-];
-
-const CAUSE_EFFECT_PUZZLES: Omit<LogicPuzzle, 'id'>[] = [
-  {
-    mode: 'cause_effect',
-    promptTitle: 'السبب والنتيجة: ماذا نحتاج؟',
-    promptAudio: 'أوه! مؤشر الوقود في الشاص فارغ! ماذا نستخدم لملئه؟',
-    stimulusIcon: 'fuelEmpty',
-    options: [
-      { id: 'ce-1', label: 'مضخة الوقود', icon: 'fuelPump', isCorrect: true },
-      { id: 'ce-2', label: 'صفارة الحكم', icon: 'whistle', isCorrect: false },
-      { id: 'ce-3', label: 'كرة القدم', icon: 'football', isCorrect: false },
-    ],
-    hintIndex: 0,
-  },
-  {
-    mode: 'cause_effect',
-    promptTitle: 'كيف نصلح الإطار؟',
-    promptAudio: 'الإطار فقد الهواء! ماذا نستخدم لنفخ الإطار من جديد؟',
-    stimulusIcon: 'flatTire',
-    options: [
-      { id: 'ce-1', label: 'بوصلة', icon: 'compass', isCorrect: false },
-      { id: 'ce-2', label: 'منفاخ الهواء', icon: 'airPump', isCorrect: true },
-      { id: 'ce-3', label: 'كأس الذهب', icon: 'trophy', isCorrect: false },
+      { id: 'l-1', label: 'قمر', voiceLabel: 'قمر', icon: 'moon', isCorrect: false },
+      { id: 'l-2', label: 'شمس', voiceLabel: 'شمس', icon: 'sun', isCorrect: true },
+      { id: 'l-3', label: 'سمكة', voiceLabel: 'سمكة', icon: 'fish', isCorrect: false },
     ],
     hintIndex: 1,
   },
   {
-    mode: 'cause_effect',
-    promptTitle: 'بعد اللعب في الطين!',
-    promptAudio: 'الشاص اتسخ بالطين بعد المغامرة! كيف ننظفه ليصبح لامعاً؟',
-    stimulusIcon: 'muddyTruck',
+    mode: 'logic',
+    promptTitle: 'من يعيش في السماء والفضاء؟',
+    promptAudio: 'انتبه يا ذكي! ثلاثة حيوانات وشيء واحد يطير إلى الفضاء!',
     options: [
-      { id: 'ce-1', label: 'خرطوم الماء', icon: 'waterHose', isCorrect: true },
-      { id: 'ce-2', label: 'قمع الطريق', icon: 'cone', isCorrect: false },
-      { id: 'ce-3', label: 'خوذة', icon: 'helmet', isCorrect: false },
+      { id: 'l-1', label: 'جمل', voiceLabel: 'جمل', icon: 'camel', isCorrect: false },
+      { id: 'l-2', label: 'صاروخ', voiceLabel: 'صاروخ', icon: 'rocket', isCorrect: true },
+      { id: 'l-3', label: 'فيل', voiceLabel: 'فيل', icon: 'elephant', isCorrect: false },
+      { id: 'l-4', label: 'قطة', voiceLabel: 'قطة', icon: 'cat', isCorrect: false },
     ],
-    hintIndex: 0,
+    hintIndex: 1,
   },
   {
-    mode: 'cause_effect',
-    promptTitle: 'الطريق مظلم ليلاً!',
-    promptAudio: 'أقبل الليل والطريق مظلم! ماذا نشغّل لنرى أمامنا؟',
-    stimulusIcon: 'nightRoad',
+    mode: 'logic',
+    promptTitle: 'أكمل نمط الأشكال!',
+    promptAudio: 'نجمة، نجمة، قلب، نجمة، نجمة... ماذا يأتي بعد ذلك؟',
+    sequenceIcons: ['starShape', 'starShape', 'heartShape', 'starShape', 'starShape', 'mystery'],
     options: [
-      { id: 'ce-1', label: 'مصباح الشاص', icon: 'headlights', isCorrect: true },
-      { id: 'ce-2', label: 'منفاخ الهواء', icon: 'airPump', isCorrect: false },
-      { id: 'ce-3', label: 'مرمى الكرة', icon: 'goalNet', isCorrect: false },
+      { id: 'l-1', label: 'قلب', voiceLabel: 'قلب', icon: 'heartShape', isCorrect: true },
+      { id: 'l-2', label: 'نجمة', voiceLabel: 'نجمة', icon: 'starShape', isCorrect: false },
+      { id: 'l-3', label: 'مثلث', voiceLabel: 'مثلث', icon: 'triangleShape', isCorrect: false },
     ],
     hintIndex: 0,
   },
 ];
 
-export function generateLogicPuzzle(
-  mode: WorkshopMode,
+export function generateGeniusPuzzle(
+  mode: GeniusMode,
   level: number,
   index: number
-): LogicPuzzle {
-  const pool =
-    mode === 'pattern'
-      ? PATTERN_PUZZLES
-      : mode === 'odd_one'
-        ? ODD_ONE_PUZZLES
-        : CAUSE_EFFECT_PUZZLES;
+): GeniusPuzzle {
+  if (mode === 'counting') {
+    const maxNum = Math.min(10, 3 + level * 2); // L1: up to 5, L2: up to 7, L3+: up to 9..10
+    const minNum = level >= 3 ? 3 : 1;
+    const targetCount = minNum + ((index * 3 + level) % (maxNum - minNum + 1));
+    const theme = COUNTING_THEMES[(index + level) % COUNTING_THEMES.length];
 
-  // Higher adaptive levels lean toward latter items in the pool
-  const offset = level >= 2 ? 1 : 0;
-  const chosen = pool[(index + offset) % pool.length];
+    const distractorA = targetCount > 1 ? targetCount - 1 : targetCount + 2;
+    const distractorB = targetCount < 10 ? targetCount + 1 : targetCount - 2;
+    const nums = [targetCount, distractorA, distractorB];
+    const rotated = [
+      nums[index % 3],
+      nums[(index + 1) % 3],
+      nums[(index + 2) % 3],
+    ];
+    const hintIndex = rotated.indexOf(targetCount);
+
+    return {
+      id: `counting-${level}-${index}-${targetCount}`,
+      mode: 'counting',
+      promptTitle: 'عدّ الأشكال واختر الرقم الصحيح!',
+      promptAudio: `كم عدد ال${theme.plural} في الصورة يا أسامة؟ عدّها واختر الرقم!`,
+      countItems: { icon: theme.icon, count: targetCount },
+      options: rotated.map((num, idx) => ({
+        id: `num-${idx}-${num}`,
+        label: ARABIC_NUM_WORDS[num],
+        voiceLabel: ARABIC_NUM_WORDS[num],
+        displayNumber: ARABIC_DIGITS[num],
+        isCorrect: num === targetCount,
+      })),
+      hintIndex,
+    };
+  }
+
+  const pool = mode === 'compare' ? COMPARE_PUZZLES : LOGIC_PUZZLES;
+  const chosen = pool[(index + (level > 1 ? 1 : 0)) % pool.length];
   return {
     ...chosen,
     id: `${mode}-${level}-${index}`,
   };
 }
 
-export const WHY_CARDS: WhyCard[] = [
+// ============================================================================
+// 3. World of Exploration (12 Rich Audio-Visual Encyclopedia Cards)
+// ============================================================================
+
+export const EXPLORE_CARDS: ExploreCard[] = [
   {
-    id: 'why-engine',
-    title: 'كيف يعمل محرك الشاص؟',
-    shortQuestion: 'كيف يتحرك الشاص القوي فوق الرمال؟',
-    explanationAudio:
-      'بداخل المحرك مكابس قوية تتحرك للأعلى والأسفل مثل عضلات البطل! عندما يشتعل الوقود مع الهواء، يدفع المكبس بقوة فتدور الإطارات وينطلق الشاص!',
-    explanationSteps: [
-      'يدخل الهواء والوقود إلى المحرك',
-      'تتحرك المكابس للأعلى والأسفل بقوة',
-      'تدور العجلات وينطلق الشاص في الصحراء!',
-    ],
-    diagramType: 'engine',
-    quizQuestion: 'ما الذي يدور ليجعل الشاص يتحرك على الأرض؟',
+    id: 'exp-lion',
+    topic: 'animals',
+    topicLabel: 'الحيوانات',
+    title: 'الأسد ملك الغابة',
+    explanationAudio: 'الأسد حيوان قوي وشجاع، يعيش في السافانا الخضراء وله لبدة جميلة تحمي رقبته!',
+    diagramType: 'savanna',
+    quizAudio: 'أين يعيش الأسد يا أسامة؟',
+    quizQuestion: 'أين يعيش الأسد؟',
     quizOptions: [
-      { id: 'q-1', label: 'الإطارات', icon: 'tire', isCorrect: true },
-      { id: 'q-2', label: 'الكأس', icon: 'trophy', isCorrect: false },
-      { id: 'q-3', label: 'الشمس', icon: 'sunbeam', isCorrect: false },
+      { id: 'q-1', label: 'السافانا والغابة', icon: 'savanna', isCorrect: true },
+      { id: 'q-2', label: 'أعماق البحر', icon: 'sea', isCorrect: false },
+      { id: 'q-3', label: 'على سطح القمر', icon: 'moon', isCorrect: false },
     ],
   },
   {
-    id: 'why-bounce',
-    title: 'لماذا ترتد كرة القدم؟',
-    shortQuestion: 'لماذا تقفز الكرة للأعلى عندما تركلها أو تسقط على الأرض؟',
-    explanationAudio:
-      'الكرة مليئة بالهواء المضغوط! عندما تصطدم بالأرض، تنضغط قليلاً مثل النابض، ثم يدفعها الهواء للخارج فترتد عالياً إلى السماء!',
-    explanationSteps: [
-      'بداخل الكرة هواء مضغوط محبوس',
-      'عند ملامسة الأرض تنضغط الكرة لحظة',
-      'يرتد الهواء للخارج فتقفز الكرة للأعلى!',
-    ],
-    diagramType: 'bounce',
-    quizQuestion: 'ماذا يوجد بداخل كرة القدم يجعلها ترتد؟',
+    id: 'exp-camel',
+    topic: 'animals',
+    topicLabel: 'الحيوانات',
+    title: 'الجمل سفينة الصحراء',
+    explanationAudio: 'الجمل صبور جداً ويعيش في الصحراء الحارة، ويخزن الطاقة في سنامه ليسير مسافات طويلة!',
+    diagramType: 'desert',
+    quizAudio: 'من هو الحيوان الذي يعيش في الصحراء؟',
+    quizQuestion: 'من يعيش في الصحراء؟',
     quizOptions: [
-      { id: 'q-1', label: 'هواء مضغوط', icon: 'airPump', isCorrect: true },
-      { id: 'q-2', label: 'وقود', icon: 'fuelPump', isCorrect: false },
-      { id: 'q-3', label: 'طين', icon: 'muddyTruck', isCorrect: false },
+      { id: 'q-1', label: 'السمكة', icon: 'fish', isCorrect: false },
+      { id: 'q-2', label: 'الجمل', icon: 'camel', isCorrect: true },
+      { id: 'q-3', label: 'الفيل', icon: 'elephant', isCorrect: false },
     ],
   },
   {
-    id: 'why-sky',
-    title: 'لماذا السماء لونها أزرق؟',
-    shortQuestion: 'لماذا نرى السماء زرقاء جميلة في النهار؟',
-    explanationAudio:
-      'ضوء الشمس أبيض ولكنه يحمل كل ألوان قوس قزح! وعندما يمر عبر الهواء فوقنا، ينتشر اللون الأزرق في كل مكان فنرى السماء زرقاء صافية!',
-    explanationSteps: [
-      'ضوء الشمس يجمع كل ألوان قوس قزح',
-      'الهواء يبعثر الضوء الأزرق أكثر من غيره',
-      'تتلون السماء بالأزرق الجميل فوق الملعب!',
-    ],
-    diagramType: 'sky',
-    quizQuestion: 'من يرسل الضوء الأبيض الذي يحتوي كل الألوان؟',
+    id: 'exp-sun',
+    topic: 'space',
+    topicLabel: 'الفضاء',
+    title: 'الشمس المضيئة',
+    explanationAudio: 'الشمس نجم كبير ومضيء في الفضاء! تعطينا الضوء والدفء في النهار وتدور حولها الكواكب!',
+    diagramType: 'sun_system',
+    quizAudio: 'ما الذي يعطينا الضوء والدفء في النهار؟',
+    quizQuestion: 'ماذا يعطينا الضوء في النهار؟',
     quizOptions: [
-      { id: 'q-1', label: 'الشمس', icon: 'sunbeam', isCorrect: true },
-      { id: 'q-2', label: 'إشارة المرور', icon: 'trafficLight', isCorrect: false },
-      { id: 'q-3', label: 'السفينة', icon: 'ship', isCorrect: false },
+      { id: 'q-1', label: 'الشمس', icon: 'sun', isCorrect: true },
+      { id: 'q-2', label: 'التفاحة', icon: 'apple', isCorrect: false },
+      { id: 'q-3', label: 'الكرة', icon: 'football', isCorrect: false },
     ],
   },
   {
-    id: 'why-wing',
-    title: 'كيف تطير الطائرة؟',
-    shortQuestion: 'الطائرة ثقيلة جداً، فكيف تحلق بين الغيوم؟',
-    explanationAudio:
-      'جناح الطائرة مقوس من الأعلى! عندما تنطلق بسرعة، يندفع الهواء تحت الجناح بقوة أكبر من الأعلى، فيرفع الطائرة عالياً في السماء!',
-    explanationSteps: [
-      'المحركات تدفع الطائرة للأمام بسرعة',
-      'الهواء تحت الجناح يدفعها للأعلى',
-      'ترتفع الطائرة وتطير فوق السحاب!',
-    ],
-    diagramType: 'wing',
-    quizQuestion: 'ما الذي يساعد الطائرة على التحليق في السماء؟',
+    id: 'exp-moon',
+    topic: 'space',
+    topicLabel: 'الفضاء',
+    title: 'القمر في الليل',
+    explanationAudio: 'القمر يدور حول كوكب الأرض، ونراه يضيء في السماء الجميلة ليلاً بين النجوم!',
+    diagramType: 'moon_night',
+    quizAudio: 'متى نرى القمر والنجوم تلمع في السماء؟',
+    quizQuestion: 'ما الذي يضيء السماء ليلاً؟',
     quizOptions: [
-      { id: 'q-1', label: 'جناح الطائرة والهواء', icon: 'airplane', isCorrect: true },
-      { id: 'q-2', label: 'صفارة الحكم', icon: 'whistle', isCorrect: false },
-      { id: 'q-3', label: 'فرشاة الأسنان', icon: 'teeth', isCorrect: false },
+      { id: 'q-1', label: 'القمر', icon: 'moon', isCorrect: true },
+      { id: 'q-2', label: 'السحاب الممطر', icon: 'cloudRain', isCorrect: false },
+      { id: 'q-3', label: 'الجمل', icon: 'camel', isCorrect: false },
     ],
   },
   {
-    id: 'why-ship',
-    title: 'لماذا تطفو السفينة الكبيرة؟',
-    shortQuestion: 'لماذا لا تغرق السفينة الضخمة في البحر؟',
-    explanationAudio:
-      'السفينة مجوّفة ومليئة بالهواء من الداخل! وزنها موزع على مساحة كبيرة فتدفع الماء بقوة، والماء يرد بدفعها للأعلى فتطفو بأمان!',
-    explanationSteps: [
-      'داخل السفينة غرف واسعة مليئة بالهواء',
-      'جسمها العريض يدفع كمية كبيرة من الماء',
-      'الماء يرفع السفينة فتبحر فوق الأمواج!',
-    ],
-    diagramType: 'ship',
-    quizQuestion: 'أين تبحر السفينة التي تطفو فوق الماء؟',
+    id: 'exp-eye',
+    topic: 'body',
+    topicLabel: 'جسمي وحواسي',
+    title: 'حاسة البصر والعين',
+    explanationAudio: 'أعطانا الله عينين جميلتين لنرى بهما الألوان والطيور، ونحافظ عليهما بالراحة والبعد عن الشاشات طويلاً!',
+    diagramType: 'sense_eye',
+    quizAudio: 'بأي عضو نرى الألوان الجميلة يا أسامة؟',
+    quizQuestion: 'بماذا نرى الألوان؟',
     quizOptions: [
-      { id: 'q-1', label: 'في البحر', icon: 'ship', isCorrect: true },
-      { id: 'q-2', label: 'على الشارع', icon: 'trafficLight', isCorrect: false },
-      { id: 'q-3', label: 'في المرمى', icon: 'goalNet', isCorrect: false },
+      { id: 'q-1', label: 'العين', icon: 'eye', isCorrect: true },
+      { id: 'q-2', label: 'الأذن', icon: 'ear', isCorrect: false },
+      { id: 'q-3', label: 'الموزة', icon: 'banana', isCorrect: false },
+    ],
+  },
+  {
+    id: 'exp-ear',
+    topic: 'body',
+    topicLabel: 'جسمي وحواسي',
+    title: 'حاسة السمع والأذن',
+    explanationAudio: 'نسمع بأذنينا صوت ماما وبابا، وزقزقة العصافير، وصفارة الحكم في الملعب!',
+    diagramType: 'sense_ear',
+    quizAudio: 'بأي عضو نسمع صوت بابا وماما؟',
+    quizQuestion: 'بماذا نسمع الأصوات؟',
+    quizOptions: [
+      { id: 'q-1', label: 'الأذن', icon: 'ear', isCorrect: true },
+      { id: 'q-2', label: 'العين', icon: 'eye', isCorrect: false },
+      { id: 'q-3', label: 'التفاحة', icon: 'apple', isCorrect: false },
+    ],
+  },
+  {
+    id: 'exp-rain',
+    topic: 'weather',
+    topicLabel: 'الفصول والطقس',
+    title: 'كيف ينزل المطر؟',
+    explanationAudio: 'ترتفع قطرات الماء إلى السماء وتصنع غيوماً، وعندما تمتلئ الغيوم ينزل المطر ليسقي الأشجار والأزهار!',
+    diagramType: 'rain_cycle',
+    quizAudio: 'من أين ينزل المطر ليسقي الأشجار؟',
+    quizQuestion: 'من أين ينزل المطر؟',
+    quizOptions: [
+      { id: 'q-1', label: 'السحاب', icon: 'cloudRain', isCorrect: true },
+      { id: 'q-2', label: 'الصاروخ', icon: 'rocket', isCorrect: false },
+      { id: 'q-3', label: 'الطبيب', icon: 'doctor', isCorrect: false },
+    ],
+  },
+  {
+    id: 'exp-summer',
+    topic: 'weather',
+    topicLabel: 'الفصول والطقس',
+    title: 'فصل الصيف الدافئ',
+    explanationAudio: 'في فصل الصيف تكون الشمس مشرقة والجو دافئاً، ونشرب الكثير من الماء ونرتدي ملابس خفيفة!',
+    diagramType: 'summer_sun',
+    quizAudio: 'ماذا نشرب كثيراً في فصل الصيف الدافئ؟',
+    quizQuestion: 'ماذا نشرب في الصيف؟',
+    quizOptions: [
+      { id: 'q-1', label: 'الماء النقي', icon: 'water', isCorrect: true },
+      { id: 'q-2', label: 'سيارة الإطفاء', icon: 'firetruck', isCorrect: false },
+      { id: 'q-3', label: 'الهلال', icon: 'moon', isCorrect: false },
+    ],
+  },
+  {
+    id: 'exp-apple',
+    topic: 'fruits',
+    topicLabel: 'الفواكه الصحية',
+    title: 'التفاح اللذيذ',
+    explanationAudio: 'التفاح فاكهة لذيذة ومقرمشة تنمو على الأشجار، وتجعل جسم أسامة وأسنانه قوية!',
+    diagramType: 'orchard_apple',
+    quizAudio: 'أي صورة هي فاكهة التفاح الصحية؟',
+    quizQuestion: 'اختر فاكهة التفاح',
+    quizOptions: [
+      { id: 'q-1', label: 'تفاحة', icon: 'apple', isCorrect: true },
+      { id: 'q-2', label: 'كرة', icon: 'football', isCorrect: false },
+      { id: 'q-3', label: 'نحلة', icon: 'bee', isCorrect: false },
+    ],
+  },
+  {
+    id: 'exp-banana',
+    topic: 'fruits',
+    topicLabel: 'الفواكه الصحية',
+    title: 'الموز يمنحنا الطاقة',
+    explanationAudio: 'الموز الأصفر غني بالطاقة والفيتامينات، يأكله الأبطال قبل اللعب والجري في الملعب!',
+    diagramType: 'banana_tree',
+    quizAudio: 'أي فاكهة صفراء تمنحنا الطاقة؟',
+    quizQuestion: 'اختر الموز الأصفر',
+    quizOptions: [
+      { id: 'q-1', label: 'موزة', icon: 'banana', isCorrect: true },
+      { id: 'q-2', label: 'فراولة', icon: 'strawberry', isCorrect: false },
+      { id: 'q-3', label: 'سمكة', icon: 'fish', isCorrect: false },
+    ],
+  },
+  {
+    id: 'exp-doctor',
+    topic: 'jobs',
+    topicLabel: 'المهن البطولية',
+    title: 'الطبيب الماهر',
+    explanationAudio: 'الطبيب يساعد المرضى ويفحص قلوبنا بالسماعة لكي نشفى ونعود بصحة وسعادة!',
+    diagramType: 'clinic',
+    quizAudio: 'من يساعدنا عندما نمرض لنصبح بصحة جيدة؟',
+    quizQuestion: 'من يساعد المرضى؟',
+    quizOptions: [
+      { id: 'q-1', label: 'الطبيب', icon: 'doctor', isCorrect: true },
+      { id: 'q-2', label: 'رجل الإطفاء', icon: 'firefighter', isCorrect: false },
+      { id: 'q-3', label: 'السلحفاة', icon: 'turtle', isCorrect: false },
+    ],
+  },
+  {
+    id: 'exp-firefighter',
+    topic: 'jobs',
+    topicLabel: 'المهن البطولية',
+    title: 'رجل الإطفاء الشجاع',
+    explanationAudio: 'رجل الإطفاء الشجاع يركب سيارة الإطفاء الحمراء ويستخدم الماء لإطفاء الحرائق وإنقاذ الناس!',
+    diagramType: 'fire_station',
+    quizAudio: 'من يطفئ الحرائق وينقذ الناس بشجاعة؟',
+    quizQuestion: 'من البطل الشجاع؟',
+    quizOptions: [
+      { id: 'q-1', label: 'رجل الإطفاء', icon: 'firefighter', isCorrect: true },
+      { id: 'q-2', label: 'الموزة', icon: 'banana', isCorrect: false },
+      { id: 'q-3', label: 'القمر', icon: 'moon', isCorrect: false },
+    ],
+  },
+];
+
+// ============================================================================
+// 4. Smart Heart (10 Scenarios for Emotions, Empathy & Good Manners)
+// ============================================================================
+
+export const SMART_HEART_SCENARIOS: SmartHeartScenario[] = [
+  {
+    id: 'sh-happy',
+    category: 'emotions',
+    title: 'أين الوجه السعيد؟',
+    promptAudio: 'يا أسامة، عندما تفرح بهدية جميلة كيف يكون وجهك؟ اختر الوجه السعيد!',
+    sceneIcon: 'starShape',
+    options: [
+      { id: 'o1', label: 'سعيد ومبتسم', icon: 'happyFace', isCorrect: true, feedbackAudio: 'أحسنت! الابتسامة الجميلة تنشر السعادة!' },
+      { id: 'o2', label: 'حزين', icon: 'sadFace', isCorrect: false, feedbackAudio: 'هذا وجه حزين، ابحث عن الوجه المبتسم!' },
+      { id: 'o3', label: 'غاضب', icon: 'angryFace', isCorrect: false, feedbackAudio: 'هذا وجه غاضب، أين الابتسامة؟' },
+    ],
+  },
+  {
+    id: 'sh-sad',
+    category: 'emotions',
+    title: 'تعرّف على الحزن',
+    promptAudio: 'صديقك ضاعت لعبته وهو يشعر بالحزن. أي وجه يدل على الحزن؟',
+    sceneIcon: 'toys',
+    options: [
+      { id: 'o1', label: 'فرحان', icon: 'happyFace', isCorrect: false, feedbackAudio: 'هذا سعيد، نحن نبحث عن الوجه الحزين!' },
+      { id: 'o2', label: 'حزين', icon: 'sadFace', isCorrect: true, feedbackAudio: 'صحيح! وعندما نرى صديقاً حزيناً نواسه ونخفف عنه.' },
+      { id: 'o3', label: 'غاضب', icon: 'angryFace', isCorrect: false, feedbackAudio: 'هذا غاضب، انظر للوجه ذي الدمعة!' },
+    ],
+  },
+  {
+    id: 'sh-angry',
+    category: 'emotions',
+    title: 'ماذا نفعل عند الغضب؟',
+    promptAudio: 'إذا شعرت بالغضب الشديد، ما التصرف الذكي الذي يهدّئ قلبك؟',
+    sceneIcon: 'angryFace',
+    options: [
+      { id: 'o1', label: 'نشرب ماءً ونهدأ', icon: 'water', isCorrect: true, feedbackAudio: 'رائع يا أسامة! التنفس العميق وشرب الماء يذهب الغضب!' },
+      { id: 'o2', label: 'نكسر الألعاب', icon: 'toys', isCorrect: false, feedbackAudio: 'تكسير الألعاب يفسدها، البطل يهدأ ويشرب ماءً!' },
+    ],
+  },
+  {
+    id: 'sh-fall',
+    category: 'manners',
+    title: 'صديقك سقط في الملعب!',
+    promptAudio: 'أوه! سقط صديقك أثناء الجري بالكرة وتألم! ماذا تفعل يا أسامة؟',
+    sceneIcon: 'football',
+    options: [
+      { id: 'o1', label: 'أساعده ليقف', icon: 'helpFriend', isCorrect: true, feedbackAudio: 'بارك الله فيك! البطل الحقيقي يساعد أصدقاءه دائماً!' },
+      { id: 'o2', label: 'أتركه حزيناً', icon: 'sadFace', isCorrect: false, feedbackAudio: 'صديقنا يحتاج مساعدتنا، هيا نمد يدنا له!' },
+    ],
+  },
+  {
+    id: 'sh-share',
+    category: 'manners',
+    title: 'المشاركة مع الأصدقاء',
+    promptAudio: 'أخوك أو صديقك يريد أن يلعب بالكرة معك. ماذا تفعل؟',
+    sceneIcon: 'football',
+    options: [
+      { id: 'o1', label: 'نتشارك اللعب معاً', icon: 'shareToys', isCorrect: true, feedbackAudio: 'ممتاز! اللعب معاً بالمشاركة أجمل بكثير!' },
+      { id: 'o2', label: 'أغضب وأمنعه', icon: 'angryFace', isCorrect: false, feedbackAudio: 'المشاركة تجلب الحب والفرح بيننا!' },
+    ],
+  },
+  {
+    id: 'sh-permission',
+    category: 'manners',
+    title: 'أدب الاستئذان',
+    promptAudio: 'تريد الدخول إلى غرفة ماما وبابا أو أخذ شيء لغيرك. ماذا تفعل أولاً؟',
+    sceneIcon: 'parents',
+    options: [
+      { id: 'o1', label: 'أطرق الباب وأستأذن', icon: 'knockDoor', isCorrect: true, feedbackAudio: 'أحسنت يا مؤدب! الاستئذان من أجمل الأخلاق!' },
+      { id: 'o2', label: 'أدخل فجأة', icon: 'rocket', isCorrect: false, feedbackAudio: 'لا ندخل فجأة، نطرق الباب بلطف ونستأذن!' },
+    ],
+  },
+  {
+    id: 'sh-truth',
+    category: 'manners',
+    title: 'البطل صادق دائماً',
+    promptAudio: 'انكسرت لعبة دون قصد منك. ماذا تقول لماما وبابا؟',
+    sceneIcon: 'toys',
+    options: [
+      { id: 'o1', label: 'أقول الصدق بلطف', icon: 'truthful', isCorrect: true, feedbackAudio: 'ما شاء الله! الصدق صفة الأبطال الذين يحبهم الله!' },
+      { id: 'o2', label: 'أخفي الأمر غاضباً', icon: 'angryFace', isCorrect: false, feedbackAudio: 'الصدق يجعل ماما وبابا فخورين بك دائماً!' },
+    ],
+  },
+  {
+    id: 'sh-thanks',
+    category: 'manners',
+    title: 'كلمة الشكر الجميلة',
+    promptAudio: 'قدّمت لك ماما عصيراً طازجاً أو هدية. ماذا تقول لها؟',
+    sceneIcon: 'apple',
+    options: [
+      { id: 'o1', label: 'أقول شكراً بابتسامة', icon: 'thanks', isCorrect: true, feedbackAudio: 'رائع! كلمة شكراً تسعد قلب ماما وبابا!' },
+      { id: 'o2', label: 'آخذه وأذهب حزيناً', icon: 'sadFace', isCorrect: false, feedbackAudio: 'تذكر أن تقول شكراً بابتسامة جميلة!' },
+    ],
+  },
+  {
+    id: 'sh-parents',
+    category: 'manners',
+    title: 'بر الوالدين',
+    promptAudio: 'ندتك ماما لتساعدها في ترتيب الطاولة. كيف تستجيب؟',
+    sceneIcon: 'parents',
+    options: [
+      { id: 'o1', label: 'أساعدها بحب وحضن', icon: 'hugParents', isCorrect: true, feedbackAudio: 'رضى الله في رضى الوالدين! أنت رائع يا أسامة!' },
+      { id: 'o2', label: 'أغضب وأرفض', icon: 'angryFace', isCorrect: false, feedbackAudio: 'نسمع كلام ماما وبابا بكل حب واحترام!' },
+    ],
+  },
+  {
+    id: 'sh-kind-words',
+    category: 'emotions',
+    title: 'صديقك حزين، كيف تسعده؟',
+    promptAudio: 'رأيت صديقك يبكي لأنه اشتاق لوالدته. ماذا تقدم له؟',
+    sceneIcon: 'sadFace',
+    options: [
+      { id: 'o1', label: 'ابتسامة ولعبة لطيفة', icon: 'shareToys', isCorrect: true, feedbackAudio: 'قلبُك ذكي ورحيم يا أسامة!' },
+      { id: 'o2', label: 'وجه غاضب', icon: 'angryFace', isCorrect: false, feedbackAudio: 'الصديق الحزين يحتاج ابتسامة وكلمة طيبة!' },
     ],
   },
 ];

@@ -5,7 +5,7 @@ import {
   resetDailyRollover,
 } from './progression';
 
-const STORAGE_KEY = 'captain_shas_state_v1';
+const STORAGE_KEY = 'osama_smart_platform_v2';
 
 export function loadAppState(): AppState {
   const today = getTodayDateString();
@@ -31,16 +31,26 @@ export function loadAppState(): AppState {
           : base.companion.unlockedIds,
       },
       progress: {
+        explore: { ...base.progress.explore, ...(parsed.progress?.explore || {}) },
+        genius: { ...base.progress.genius, ...(parsed.progress?.genius || {}) },
         memory: { ...base.progress.memory, ...(parsed.progress?.memory || {}) },
-        workshop: { ...base.progress.workshop, ...(parsed.progress?.workshop || {}) },
-        why: { ...base.progress.why, ...(parsed.progress?.why || {}) },
+        heart: { ...base.progress.heart, ...(parsed.progress?.heart || {}) },
+        creative: { ...base.progress.creative, ...(parsed.progress?.creative || {}) },
       },
-      completedWhyIds: Array.isArray(parsed.completedWhyIds)
-        ? parsed.completedWhyIds
-        : base.completedWhyIds,
-      missions: Array.isArray(parsed.missions) && parsed.missions.length > 0
-        ? parsed.missions
-        : base.missions,
+      completedExploreIds: Array.isArray(parsed.completedExploreIds)
+        ? parsed.completedExploreIds
+        : base.completedExploreIds,
+      completedHeartIds: Array.isArray(parsed.completedHeartIds)
+        ? parsed.completedHeartIds
+        : base.completedHeartIds,
+      creativeDrawingsCount:
+        typeof parsed.creativeDrawingsCount === 'number'
+          ? parsed.creativeDrawingsCount
+          : base.creativeDrawingsCount,
+      missions:
+        Array.isArray(parsed.missions) && parsed.missions.length > 0
+          ? parsed.missions
+          : base.missions,
       unlockedAchievements: Array.isArray(parsed.unlockedAchievements)
         ? parsed.unlockedAchievements
         : base.unlockedAchievements,

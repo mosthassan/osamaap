@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { CheckCircle2, Lock, Star, Volume2 } from 'lucide-react';
 import { HeroMission } from '../engine/types';
 import { GameItemSVG } from './ShasGraphics';
-import { playSound, speakArabic } from '../engine/audio';
+import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
 import { ParentGateModal } from './ParentGateModal';
 import { ConfettiBurst } from './ConfettiBurst';
 
@@ -23,13 +23,23 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
   const [pendingMission, setPendingMission] = useState<HeroMission | null>(null);
   const [celebratedMission, setCelebratedMission] = useState<HeroMission | null>(null);
 
+  useEffect(() => {
+    speakArabic(
+      'مهام البطل الحقيقي يا أسامة! أنجز أعمالك الجميلة في البيت ليفتح بابا وماما لك النجوم!',
+      voiceEnabled
+    );
+  }, [voiceEnabled]);
+
   const handleGateSuccess = () => {
     if (!pendingMission) return;
     const completed = pendingMission;
     setPendingMission(null);
     onCompleteMission(completed.id);
     playSound('fanfare', sfxEnabled);
-    speakArabic(`بارك الله فيك! أنت بطل حقيقي وأنجزت ${completed.title}!`, voiceEnabled);
+    playDadPraiseOrSpeak(
+      `بارك الله فيك يا أسامة! أنت بطل حقيقي وأنجزت ${completed.title}!`,
+      voiceEnabled
+    );
     setCelebratedMission(completed);
   };
 
@@ -45,17 +55,17 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
                 true
               )
             }
-            aria-label="استمع لشرح المهام"
-            className="clay-btn flex h-12 w-12 items-center justify-center bg-emerald-600 text-white cursor-pointer shrink-0"
+            aria-label="إعادة نطق شرح المهام"
+            className="clay-btn flex h-14 w-14 items-center justify-center rounded-full bg-amber-500 text-stone-950 cursor-pointer shrink-0"
           >
-            <Volume2 className="h-6 w-6" />
+            <Volume2 className="h-7 w-7" />
           </button>
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-black text-stone-900">
               مهام البطل الحقيقي
             </h2>
             <p className="text-sm font-bold text-stone-500">
-              أعمال رائعة في البيت تفتح مكافأتها ببوابة الأب
+              أعمال رائعة في البيت تفتح نجومها ببوابة الأب
             </p>
           </div>
         </div>
@@ -79,9 +89,9 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
                 type="button"
                 onClick={() => speakArabic(mission.voicePrompt, true)}
                 aria-label={`استمع لمهمة ${mission.title}`}
-                className="clay-surface-warm flex h-16 w-16 items-center justify-center p-2 shrink-0 cursor-pointer"
+                className="clay-surface-warm flex h-18 w-18 items-center justify-center p-2 shrink-0 cursor-pointer"
               >
-                <GameItemSVG icon={mission.icon} className="w-12 h-12" />
+                <GameItemSVG icon={mission.icon} className="w-14 h-14" />
               </button>
               <div className="min-w-0">
                 <h3 className="font-display text-lg font-black text-stone-900 truncate">
@@ -95,7 +105,7 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
             </div>
 
             {mission.completedToday ? (
-              <div className="flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white shrink-0">
+              <div className="flex min-h-[56px] items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white shrink-0">
                 <CheckCircle2 className="h-5 w-5" />
                 <span>تمت!</span>
               </div>
@@ -106,7 +116,7 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
                   speakArabic(mission.voicePrompt, voiceEnabled);
                   setPendingMission(mission);
                 }}
-                className="clay-btn flex min-h-[48px] items-center gap-1.5 bg-amber-400 px-4 py-2.5 text-sm font-black text-stone-950 cursor-pointer shrink-0 whitespace-nowrap"
+                className="clay-btn flex min-h-[56px] items-center gap-2 bg-amber-400 px-5 py-2.5 text-sm font-black text-stone-950 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <Lock className="h-4 w-4" />
                 <span>أنجزتها!</span>
@@ -132,7 +142,7 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
         title="بطل حقيقي في البيت!"
         subtitle={
           celebratedMission
-            ? `أحسنت في: ${celebratedMission.title}`
+            ? `أحسنت يا أسامة في: ${celebratedMission.title}`
             : ''
         }
         onContinue={() => setCelebratedMission(null)}

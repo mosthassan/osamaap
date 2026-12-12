@@ -2,16 +2,21 @@ import {
   AdaptiveProgress,
   AchievementDef,
   AppState,
+  DecalId,
   GarageItem,
   HeroMission,
   ParentGateChallenge,
+  RoofItemId,
   ShasColorId,
   TireId,
-  DecalId,
-  RoofItemId,
+  VehicleTypeId,
 } from './types';
 
 export const GARAGE_ITEMS: GarageItem[] = [
+  // Vehicles
+  { id: 'vehicle-shas', category: 'vehicle', name: 'شاص الصحراء القوي', cost: 0, value: 'shas' },
+  { id: 'vehicle-racecar', category: 'vehicle', name: 'سيارة السباق الصاروخية', cost: 12, value: 'racecar' },
+
   // Paint Colors
   { id: 'color-sand', category: 'color', name: 'رملي صحراوي', cost: 0, value: 'sand', previewHex: '#F5C451' },
   { id: 'color-crimson', category: 'color', name: 'أحمر ناري', cost: 5, value: 'crimson', previewHex: '#EF4444' },
@@ -30,8 +35,8 @@ export const GARAGE_ITEMS: GarageItem[] = [
   { id: 'decal-star', category: 'decal', name: 'نجمة الأبطال', cost: 10, value: 'star' },
   { id: 'decal-flame', category: 'decal', name: 'شعلة التيربو', cost: 14, value: 'flame' },
 
-  // Roof Accessories
-  { id: 'roof-none', category: 'roof', name: 'سقف مفتوح', cost: 0, value: 'none' },
+  // Roof & Trophy Rewards
+  { id: 'roof-none', category: 'roof', name: 'بدون جائزة فوق السقف', cost: 0, value: 'none' },
   { id: 'roof-football', category: 'roof', name: 'كرة البطولة', cost: 7, value: 'football' },
   { id: 'roof-lightbar', category: 'roof', name: 'كشافات الرالي', cost: 12, value: 'lightbar' },
   { id: 'roof-trophy', category: 'roof', name: 'كأس الذهبي', cost: 20, value: 'trophy' },
@@ -41,37 +46,43 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'first-star',
     title: 'نجمة البداية',
-    description: 'حصلت على أول نجومك مع كابتن شاص',
+    description: 'حصل أسامة على أول نجومه الذهبية',
     icon: 'star',
+  },
+  {
+    id: 'explore-scholar',
+    title: 'المستكشف الصغير',
+    description: 'اكتشف ٥ معلومات في عالم الاستكشاف',
+    icon: 'compass',
+  },
+  {
+    id: 'genius-mind',
+    title: 'العبقري الصغير',
+    description: 'حل ٦ تحديات في العد والمنطق',
+    icon: 'shas',
   },
   {
     id: 'memory-falcon',
     title: 'ذاكرة الصقر',
-    description: 'أكملت ٣ تحديات في ملعب الذاكرة',
+    description: 'أكمل ٣ جولات في ملعب الذاكرة والتركيز',
     icon: 'brain',
   },
   {
-    id: 'workshop-engineer',
-    title: 'مهندس الورشة',
-    description: 'حللت ٥ ألغاز ذكاء في ورشة الأبطال',
-    icon: 'shas',
-  },
-  {
-    id: 'curious-explorer',
-    title: 'المستكشف الذكي',
-    description: 'تعلمت ٣ أسرار علمية في طريق لماذا',
-    icon: 'compass',
-  },
-  {
-    id: 'real-hero',
-    title: 'بطل الواقع',
-    description: 'أنجزت مهمة حقيقية بموافقة الوالدين',
+    id: 'smart-heart',
+    title: 'القلب الذكي',
+    description: 'تعلّم ٤ مواقف في الآداب والمشاعر',
     icon: 'heart',
   },
   {
+    id: 'creative-artist',
+    title: 'الفنان المبدع',
+    description: 'رسم لوحة جميلة في ركن الإبداع',
+    icon: 'palette',
+  },
+  {
     id: 'champion-cup',
-    title: 'كأس البطولة',
-    description: 'جمعت ٣٠ نجمة في مغامراتك',
+    title: 'كأس أسامة الذهبي',
+    description: 'جمع ٤٠ نجمة عبر جميع الأركان',
     icon: 'trophy',
   },
 ];
@@ -80,15 +91,23 @@ export const DEFAULT_MISSIONS: HeroMission[] = [
   {
     id: 'm-toys',
     title: 'ترتيب الألعاب',
-    voicePrompt: 'بطل! هل رتبت ألعابك في مكانها الجميل؟',
+    voicePrompt: 'يا أسامة البطل، هل رتبت ألعابك في مكانها الجميل؟',
     icon: 'toys',
+    stars: 5,
+    completedToday: false,
+  },
+  {
+    id: 'm-teeth',
+    title: 'غسل الأسنان',
+    voicePrompt: 'هل نظفت أسنانك بالفرشاة لتلمع كالنجوم؟',
+    icon: 'teeth',
     stars: 5,
     completedToday: false,
   },
   {
     id: 'm-water',
     title: 'شرب الماء',
-    voicePrompt: 'السيارة تحتاج وقوداً، وأنت تحتاج لشرب كوب ماء منعش!',
+    voicePrompt: 'جسم البطل يحتاج للماء النقي! هل شربت كوب ماء الآن؟',
     icon: 'water',
     stars: 4,
     completedToday: false,
@@ -96,24 +115,16 @@ export const DEFAULT_MISSIONS: HeroMission[] = [
   {
     id: 'm-parents',
     title: 'مساعدة ماما وبابا',
-    voicePrompt: 'الأبطال الحقيقيون يساعدون والديهم بكل حب وسعادة!',
+    voicePrompt: 'الأبطال الحقيقيون يساعدون ماما وبابا بكل حب وسعادة!',
     icon: 'parents',
     stars: 6,
     completedToday: false,
   },
   {
-    id: 'm-teeth',
-    title: 'تنظيف الأسنان',
-    voicePrompt: 'هل نظفت أسنانك لتلمع كأنوار الشاص؟',
-    icon: 'teeth',
-    stars: 5,
-    completedToday: false,
-  },
-  {
-    id: 'm-smile',
-    title: 'تحية طيبة وابتسامة',
-    voicePrompt: 'قل السلام عليكم مع ابتسامة جميلة لعائلتك!',
-    icon: 'smile',
+    id: 'm-thanks',
+    title: 'قول شكراً بابتسامة',
+    voicePrompt: 'هل قلت شكراً لمن قدّم لك شيئاً جميلاً اليوم؟',
+    icon: 'thanks',
     stars: 4,
     completedToday: false,
   },
@@ -128,21 +139,33 @@ export function getTodayDateString(now: Date = new Date()): string {
 
 export function createInitialAppState(today: string = getTodayDateString()): AppState {
   return {
+    childName: 'أسامة',
     stars: 10,
     totalStarsEarned: 10,
     companion: {
+      vehicle: 'shas',
       color: 'sand',
       tire: 'standard',
       decal: 'none',
       roof: 'none',
-      unlockedIds: ['color-sand', 'tire-standard', 'decal-none', 'roof-none'],
+      unlockedIds: [
+        'vehicle-shas',
+        'color-sand',
+        'tire-standard',
+        'decal-none',
+        'roof-none',
+      ],
     },
     progress: {
+      explore: { level: 1, streak: 0, misses: 0, completedCount: 0 },
+      genius: { level: 1, streak: 0, misses: 0, completedCount: 0 },
       memory: { level: 1, streak: 0, misses: 0, completedCount: 0 },
-      workshop: { level: 1, streak: 0, misses: 0, completedCount: 0 },
-      why: { level: 1, streak: 0, misses: 0, completedCount: 0 },
+      heart: { level: 1, streak: 0, misses: 0, completedCount: 0 },
+      creative: { level: 1, streak: 0, misses: 0, completedCount: 0 },
     },
-    completedWhyIds: [],
+    completedExploreIds: [],
+    completedHeartIds: [],
+    creativeDrawingsCount: 0,
     missions: DEFAULT_MISSIONS.map((m) => ({ ...m })),
     unlockedAchievements: [],
     settings: {
@@ -186,19 +209,22 @@ export function evaluateAchievements(state: AppState): string[] {
   if (state.totalStarsEarned >= 12) {
     unlocked.add('first-star');
   }
+  if (state.completedExploreIds.length >= 5) {
+    unlocked.add('explore-scholar');
+  }
+  if (state.progress.genius.completedCount >= 6) {
+    unlocked.add('genius-mind');
+  }
   if (state.progress.memory.completedCount >= 3) {
     unlocked.add('memory-falcon');
   }
-  if (state.progress.workshop.completedCount >= 5) {
-    unlocked.add('workshop-engineer');
+  if (state.completedHeartIds.length >= 4) {
+    unlocked.add('smart-heart');
   }
-  if (state.completedWhyIds.length >= 3) {
-    unlocked.add('curious-explorer');
+  if (state.creativeDrawingsCount >= 1) {
+    unlocked.add('creative-artist');
   }
-  if (state.missions.some((m) => m.completedToday)) {
-    unlocked.add('real-hero');
-  }
-  if (state.totalStarsEarned >= 30) {
+  if (state.totalStarsEarned >= 40) {
     unlocked.add('champion-cup');
   }
 
@@ -229,6 +255,7 @@ export function unlockOrEquipGarageItem(
     unlockedIds: nextUnlocked,
   };
 
+  if (item.category === 'vehicle') nextCompanion.vehicle = item.value as VehicleTypeId;
   if (item.category === 'color') nextCompanion.color = item.value as ShasColorId;
   if (item.category === 'tire') nextCompanion.tire = item.value as TireId;
   if (item.category === 'decal') nextCompanion.decal = item.value as DecalId;
@@ -272,8 +299,8 @@ export function resetDailyRollover(state: AppState, today: string): AppState {
 export function createParentGateChallenge(randomFn: () => number = Math.random): ParentGateChallenge {
   const useMultiply = randomFn() > 0.45;
   if (useMultiply) {
-    const a = 3 + Math.floor(randomFn() * 6); // 3..8
-    const b = 2 + Math.floor(randomFn() * 5); // 2..6
+    const a = 3 + Math.floor(randomFn() * 6);
+    const b = 2 + Math.floor(randomFn() * 5);
     return {
       a,
       b,
@@ -282,8 +309,8 @@ export function createParentGateChallenge(randomFn: () => number = Math.random):
       questionText: `كم يساوي ${a} × ${b} ؟`,
     };
   }
-  const a = 11 + Math.floor(randomFn() * 14); // 11..24
-  const b = 5 + Math.floor(randomFn() * 9); // 5..13
+  const a = 11 + Math.floor(randomFn() * 14);
+  const b = 5 + Math.floor(randomFn() * 9);
   return {
     a,
     b,
@@ -299,7 +326,6 @@ export function verifyParentGateAnswer(
 ): boolean {
   const trimmed = rawInput.trim();
   if (!trimmed) return false;
-  // Convert Arabic-Indic digits if entered
   const normalized = trimmed.replace(/[٠-٩]/g, (d) =>
     String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))
   );
