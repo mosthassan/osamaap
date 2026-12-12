@@ -1,0 +1,6 @@
+{
+  "name": "كابتن شاص - رفيق الأبطال التعليمي",
+  "description": "تطبيق تعليمي تفاعلي للأطفال في عالم سيارات الشاص وكرة القدم لتنمية الذاكرة والمنطق والفضول",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#EA580C" />
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7" />
+      <stop offset="100%" stop-color="#FDE68A" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <circle cx="256" cy="280" r="170" fill="#16A34A" opacity="0.22" />
+  <!-- Shas Pickup Silhouette -->
+  <path d="M96 290 L96 245 Q96 225 116 225 L220 225 L252 162 Q262 145 284 145 L355 145 Q374 145 384 164 L412 220 Q424 226 426 242 L426 292 Q426 308 408 308 L112 308 Q96 308 96 290 Z" fill="url(#body)" stroke="#78350F" stroke-width="10" stroke-linejoin="round" />
+  <!-- Windshield -->
+  <path d="M262 165 L352 165 Q364 165 370 176 L390 218 L244 218 Z" fill="#38BDF8" stroke="#78350F" stroke-width="8" stroke-linejoin="round" />
+  <!-- Eyes -->
+  <circle cx="305" cy="192" r="14" fill="#FFFFFF" />
+  <circle cx="309" cy="192" r="7" fill="#0F172A" />
+  <circle cx="352" cy="192" r="14" fill="#FFFFFF" />
+  <circle cx="356" cy="192" r="7" fill="#0F172A" />
+  <!-- Wheels -->
+  <circle cx="164" cy="316" r="44" fill="#1E293B" stroke="#0F172A" stroke-width="8" />
+  <circle cx="164" cy="316" r="20" fill="#E2E8F0" />
+  <circle cx="356" cy="316" r="44" fill="#1E293B" stroke="#0F172A" stroke-width="8" />
+  <circle cx="356" cy="316" r="20" fill="#E2E8F0" />
+  <!-- Football on bed -->
+  <circle cx="155" cy="200" r="34" fill="#FFFFFF" stroke="#0F172A" stroke-width="7" />
+  <polygon points="155,180 170,191 164,209 146,209 140,191" fill="#0F172A" />
+</svg>
