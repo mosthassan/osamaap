@@ -29,8 +29,10 @@ import {
   playSound,
   speakArabic,
   stopSpeech,
+  unlockMobileAudio,
 } from './engine/audio';
-import { CaptainShasSVG, GameItemSVG } from './components/ShasGraphics';
+import { GameItemSVG } from './components/ShasGraphics';
+import { OsamaHeroAvatar } from './components/OsamaHeroAvatar';
 import { MemoryArena } from './components/MemoryArena';
 import { HeroWorkshop } from './components/HeroWorkshop';
 import { WhyRoad } from './components/WhyRoad';
@@ -74,6 +76,17 @@ export default function App() {
   // Parent Gate & Settings modals
   const [parentGateAction, setParentGateAction] = useState<'settings' | 'unlock_sleep' | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Unlock mobile SpeechSynthesis & AudioContext on first user touch/click
+  useEffect(() => {
+    const onFirstTap = () => unlockMobileAudio();
+    window.addEventListener('pointerdown', onFirstTap, { once: true, passive: true });
+    window.addEventListener('touchstart', onFirstTap, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', onFirstTap);
+      window.removeEventListener('touchstart', onFirstTap);
+    };
+  }, []);
 
   // Persist every state change to localStorage
   useEffect(() => {
@@ -432,22 +445,24 @@ export default function App() {
               className="clay-card overflow-hidden bg-gradient-to-br from-sky-50/90 via-[#FFFDF9] to-amber-50/85 p-5 sm:p-8"
             >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                {/* Interactive Reward Vehicle */}
+                {/* Interactive Reward Vehicle with Osama Inside */}
                 <div className="lg:col-span-6 flex flex-col items-center">
                   <button
                     type="button"
                     onClick={handleTapCompanion}
-                    aria-label="المس مركبة الأبطال للتفاعل"
-                    className="group relative w-full max-w-[350px] cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 rounded-3xl p-2 transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                    aria-label="المس البطل أسامة للتفاعل"
+                    className="group relative flex h-[232px] w-full max-w-[350px] items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 rounded-3xl p-2 transition-transform hover:scale-[1.02] active:scale-[0.98]"
                   >
-                    <CaptainShasSVG
+                    <OsamaHeroAvatar
+                      mode={companionMood === 'cheering' ? 'celebrate' : 'driver'}
                       companion={appState.companion}
                       mood={companionMood}
                       headlightsOn={headlightsOn}
+                      className={companionMood === 'cheering' ? 'h-full w-auto mx-auto' : 'w-full h-auto max-h-full'}
                     />
                   </button>
                   <span className="mt-1 text-xs font-extrabold text-stone-500">
-                    اضغط على السيارة لتشغيل المحرك وسماع التحية!
+                    اضغط على أسامة والسيارة لتشغيل المحرك وسماع التشجيع!
                   </span>
                 </div>
 

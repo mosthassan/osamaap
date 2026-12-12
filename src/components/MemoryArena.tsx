@@ -4,6 +4,7 @@ import { Eye, Lightbulb, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
 import { createDisappearedRound, createMemoryDeck } from '../engine/games';
 import { DisappearedRound, MemoryCardItem } from '../engine/types';
 import { GameItemSVG } from './ShasGraphics';
+import { OsamaHeroAvatar } from './OsamaHeroAvatar';
 import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
 import { ConfettiBurst } from './ConfettiBurst';
 
@@ -150,6 +151,7 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
       {/* Header Strip */}
       <div className="clay-card p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
+          <OsamaHeroAvatar mode="footballer" className="w-16 h-16 sm:w-20 sm:h-20 shrink-0" />
           <button
             type="button"
             onClick={() =>

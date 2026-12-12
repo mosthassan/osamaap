@@ -4,6 +4,7 @@ import { CheckCircle2, Play, Volume2 } from 'lucide-react';
 import { EXPLORE_CARDS } from '../engine/games';
 import { ExploreCard, ExploreOption } from '../engine/types';
 import { GameItemSVG } from './ShasGraphics';
+import { OsamaHeroAvatar } from './OsamaHeroAvatar';
 import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
 import { ConfettiBurst } from './ConfettiBurst';
 
@@ -192,9 +193,12 @@ export const WhyRoad: React.FC<WhyRoadProps> = ({
             </div>
           </div>
 
-          <span className="font-display text-sm font-extrabold text-sky-700 tabular-nums">
-            المكتشف: {completedExploreIds.length} / {EXPLORE_CARDS.length}
-          </span>
+          <div className="flex items-center gap-3">
+            <OsamaHeroAvatar mode="explorer" className="w-16 h-16 sm:w-20 sm:h-20 shrink-0" />
+            <span className="font-display text-sm font-extrabold text-sky-700 tabular-nums">
+              المكتشف: {completedExploreIds.length} / {EXPLORE_CARDS.length}
+            </span>
+          </div>
         </div>
 
         {/* 12 Visual Card Selector Buttons */}

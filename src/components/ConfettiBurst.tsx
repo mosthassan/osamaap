@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Star, Trophy } from 'lucide-react';
+import { Star } from 'lucide-react';
+import { OsamaHeroAvatar } from './OsamaHeroAvatar';
 
 interface ConfettiBurstProps {
   visible: boolean;
@@ -61,8 +62,8 @@ export const ConfettiBurst: React.FC<ConfettiBurstProps> = ({
         transition={{ type: 'spring', stiffness: 320, damping: 22 }}
         className="clay-card relative z-10 w-full max-w-sm p-7 text-center"
       >
-        <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-amber-100 text-amber-600 shadow-inner">
-          <Trophy className="h-11 w-11" />
+        <div className="mx-auto mb-2 flex h-32 w-32 items-center justify-center">
+          <OsamaHeroAvatar mode="celebrate" className="w-full h-full" />
         </div>
         <h2 className="font-display text-2xl font-black text-stone-900">
           {title}

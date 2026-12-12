@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Award, Check, Lock, Star, Volume2 } from 'lucide-react';
 import { ACHIEVEMENTS, GARAGE_ITEMS } from '../engine/progression';
 import { CompanionConfig, GarageCategory } from '../engine/types';
-import { CaptainShasSVG, GameItemSVG } from './ShasGraphics';
+import { GameItemSVG } from './ShasGraphics';
+import { OsamaHeroAvatar } from './OsamaHeroAvatar';
 import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
 
 interface HeroesGarageProps {
@@ -103,7 +104,7 @@ export const HeroesGarage: React.FC<HeroesGarageProps> = ({
         </div>
 
         <div className="mx-auto max-w-[330px]">
-          <CaptainShasSVG companion={companion} mood="excited" headlightsOn />
+          <OsamaHeroAvatar mode="driver" companion={companion} mood="excited" headlightsOn />
         </div>
 
         {feedback && (

@@ -17,6 +17,8 @@ import {
   generateGeniusPuzzle,
   SMART_HEART_SCENARIOS,
 } from './games';
+import { computeCropLayout } from './avatar';
+import { pickArabicVoice } from './audio';
 
 test('initial state is personalized for Osama with 6-pillar progress', () => {
   const state = createInitialAppState('2026-12-12');
@@ -143,4 +145,31 @@ test('achievement evaluator grants badges across explore, genius, heart, creativ
   assert.ok(badges.includes('smart-heart'));
   assert.ok(badges.includes('creative-artist'));
   assert.ok(badges.includes('champion-cup'));
+});
+
+test('avatar crop layout covers viewport and clamps excessive pan offsets', () => {
+  const rect = computeCropLayout(800, 600, 256, 1.5, 9999, -9999);
+  assert.ok(rect.drawW >= 256);
+  assert.ok(rect.drawH >= 256);
+  // Ensure image always covers [0..256] without leaving blank gaps
+  assert.ok(rect.drawX <= 0.001);
+  assert.ok(rect.drawY <= 0.001);
+  assert.ok(rect.drawX + rect.drawW >= 255.999);
+  assert.ok(rect.drawY + rect.drawH >= 255.999);
+});
+
+test('pickArabicVoice normalizes underscore locales and selects best Arabic voice', () => {
+  const pickedUnderscore = pickArabicVoice([
+    { lang: 'en-US', name: 'English' },
+    { lang: 'ar_SA', name: 'Samsung Arabic' },
+  ]);
+  assert.equal(pickedUnderscore?.name, 'Samsung Arabic');
+
+  const pickedEg = pickArabicVoice([
+    { lang: 'en-GB', name: 'British' },
+    { lang: 'ar-EG', name: 'Google Arabic' },
+  ]);
+  assert.equal(pickedEg?.lang, 'ar-EG');
+
+  assert.equal(pickArabicVoice([{ lang: 'en-US', name: 'English' }]), undefined);
 });

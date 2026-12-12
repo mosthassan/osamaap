@@ -207,30 +207,157 @@ export function playSound(type: SoundEffectType, enabled: boolean = true): void 
   }
 }
 
+let pendingSpeakTimer: number | null = null;
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+let speechUnlocked = false;
+let cachedVoices: SpeechSynthesisVoice[] = [];
+
+function refreshVoices(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  try {
+    const list = window.speechSynthesis.getVoices();
+    if (list.length > 0) {
+      cachedVoices = list;
+    }
+    return cachedVoices;
+  } catch {
+    return [];
+  }
+}
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  refreshVoices();
+  try {
+    window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
+  } catch {
+    // ignore
+  }
+}
+
+export function pickArabicVoice<T extends { lang: string; name?: string }>(
+  voices: T[]
+): T | undefined {
+  const isArabic = (lang: string) => {
+    const norm = lang.replace(/_/g, '-').toLowerCase();
+    return norm === 'ar' || norm.startsWith('ar-');
+  };
+  const arabicVoices = voices.filter((v) => isArabic(v.lang));
+  if (arabicVoices.length === 0) return undefined;
+
+  return (
+    arabicVoices.find((v) => v.lang.replace(/_/g, '-').toLowerCase() === 'ar-sa') ||
+    arabicVoices.find((v) => !v.name?.toLowerCase().includes('network')) ||
+    arabicVoices[0]
+  );
+}
+
+export function getArabicVoiceStatus(): {
+  supported: boolean;
+  totalVoices: number;
+  hasArabicVoice: boolean;
+  arabicVoiceName: string | null;
+} {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return { supported: false, totalVoices: 0, hasArabicVoice: false, arabicVoiceName: null };
+  }
+  const voices = refreshVoices();
+  const ar = pickArabicVoice(voices);
+  return {
+    supported: true,
+    totalVoices: voices.length,
+    hasArabicVoice: Boolean(ar),
+    arabicVoiceName: ar ? `${ar.name} (${ar.lang})` : null,
+  };
+}
+
+/**
+ * Unlocks AudioContext and iOS/Android SpeechSynthesis on first user tap/gesture.
+ */
+export function unlockMobileAudio(): void {
+  getAudioContext();
+  if (speechUnlocked || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return;
+  }
+  try {
+    const synth = window.speechSynthesis;
+    refreshVoices();
+    if (synth.paused) {
+      synth.resume();
+    }
+    const primer = new SpeechSynthesisUtterance('');
+    primer.volume = 0;
+    primer.lang = 'ar-SA';
+    synth.speak(primer);
+    speechUnlocked = true;
+  } catch {
+    // ignore
+  }
+}
+
 export function speakArabic(text: string, enabled: boolean = true): void {
   if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
     return;
   }
   try {
     const synth = window.speechSynthesis;
-    synth.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'ar-SA';
-    utterance.rate = 0.88;
-    utterance.pitch = 1.05;
-
-    const voices = synth.getVoices();
-    const arabicVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
-    if (arabicVoice) {
-      utterance.voice = arabicVoice;
+    if (pendingSpeakTimer !== null) {
+      window.clearTimeout(pendingSpeakTimer);
+      pendingSpeakTimer = null;
     }
-    synth.speak(utterance);
+
+    const doSpeak = () => {
+      try {
+        if (synth.paused) {
+          synth.resume();
+        }
+        const utterance = new SpeechSynthesisUtterance(text);
+        const voices = refreshVoices();
+        const arabicVoice = pickArabicVoice(voices);
+
+        utterance.lang = arabicVoice ? arabicVoice.lang.replace(/_/g, '-') : 'ar-SA';
+        utterance.rate = 0.88;
+        utterance.pitch = 1.05;
+        utterance.volume = 1;
+        if (arabicVoice) {
+          utterance.voice = arabicVoice;
+        }
+
+        // Hold reference so Android/iOS GC does not cancel utterance prematurely
+        activeUtterance = utterance;
+        utterance.onend = () => {
+          if (activeUtterance === utterance) activeUtterance = null;
+        };
+        utterance.onerror = () => {
+          if (activeUtterance === utterance) activeUtterance = null;
+        };
+
+        synth.speak(utterance);
+      } catch {
+        // SpeechSynthesis unavailable
+      }
+    };
+
+    // Calling cancel() + speak() in the same tick silently drops speech on Android Chrome & iOS Safari.
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      pendingSpeakTimer = window.setTimeout(() => {
+        pendingSpeakTimer = null;
+        doSpeak();
+      }, 65);
+    } else {
+      doSpeak();
+    }
   } catch {
     // SpeechSynthesis unavailable in headless/sandbox environments
   }
 }
 
 export function stopSpeech(): void {
+  if (pendingSpeakTimer !== null) {
+    window.clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
+  }
+  activeUtterance = null;
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();

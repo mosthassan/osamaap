@@ -74,3 +74,38 @@ export function saveAppState(state: AppState): void {
     // Ignore storage quota errors gracefully
   }
 }
+
+export const AVATAR_STORAGE_KEY = 'osama_hero_avatar_v1';
+export const AVATAR_CHANGED_EVENT = 'osama-avatar-changed';
+
+export function loadOsamaAvatar(): string | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(AVATAR_STORAGE_KEY);
+    return raw && raw.startsWith('data:image/') ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveOsamaAvatar(dataUrl: string): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    window.localStorage.setItem(AVATAR_STORAGE_KEY, dataUrl);
+    window.dispatchEvent(new Event(AVATAR_CHANGED_EVENT));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function deleteOsamaAvatar(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(AVATAR_STORAGE_KEY);
+    window.dispatchEvent(new Event(AVATAR_CHANGED_EVENT));
+  } catch {
+    // ignore
+  }
+}
+
