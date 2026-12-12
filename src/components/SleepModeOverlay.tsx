@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { BatteryLow, Lock, Moon, Volume2 } from 'lucide-react';
 import { CompanionConfig } from '../engine/types';
 import { CaptainShasSVG } from './ShasGraphics';
-import { playSound, speakArabic } from '../engine/audio';
+import { playAudio, playSound } from '../engine/audio';
 
 interface SleepModeOverlayProps {
   companion: CompanionConfig;
@@ -20,8 +20,9 @@ export const SleepModeOverlay: React.FC<SleepModeOverlayProps> = ({
 }) => {
   useEffect(() => {
     playSound('sleep', sfxEnabled);
-    speakArabic(
-      'تعب كابتن شاص اليوم ونفد الوقود! هيا نرتاح ونشحن طاقتنا لنلعب غداً يا بطل.',
+    void playAudio(
+      'sleep_mode_msg',
+      'تعب البطل أسامة اليوم ونفد الوقود! هيا نرتاح ونشحن طاقتنا لنلعب غداً.',
       voiceEnabled
     );
   }, [voiceEnabled, sfxEnabled]);
@@ -68,22 +69,23 @@ export const SleepModeOverlay: React.FC<SleepModeOverlayProps> = ({
           تصبح على خير يا بطل!
         </h2>
         <p className="mt-2 text-base text-slate-300 leading-relaxed">
-          شاص متعب الآن ويحتاج للشحن والراحة حتى الغد. أحسنت اليوم!
+          البطل أسامة وسيارته متعبان الآن ويحتاجان للشحن والراحة حتى الغد. أحسنت اليوم!
         </p>
 
         <div className="mt-6 flex flex-col gap-3">
           <button
             type="button"
             onClick={() =>
-              speakArabic(
-                'تعب كابتن شاص اليوم ونفد الوقود! هيا نرتاح ونشحن طاقتنا لنلعب غداً يا بطل.',
+              void playAudio(
+                'sleep_mode_msg',
+                'تعب البطل أسامة اليوم ونفد الوقود! هيا نرتاح ونشحن طاقتنا لنلعب غداً.',
                 true
               )
             }
             className="clay-btn flex items-center justify-center gap-2 bg-indigo-600 py-3 text-sm font-bold text-white cursor-pointer"
           >
             <Volume2 className="h-5 w-5" />
-            <span>استمع لرسالة شاص</span>
+            <span>استمع لرسالة الراحة</span>
           </button>
 
           <button

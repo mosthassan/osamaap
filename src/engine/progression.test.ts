@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   computeNextAdaptiveProgress,
   createInitialAppState,
   createParentGateChallenge,
+  DEFAULT_MISSIONS,
   evaluateAchievements,
   resetDailyRollover,
   tickDailyUsage,
@@ -18,7 +21,7 @@ import {
   SMART_HEART_SCENARIOS,
 } from './games';
 import { computeCropLayout } from './avatar';
-import { pickArabicVoice } from './audio';
+import { groupAudioManifest, pickArabicVoice, resolveAudioTier } from './audio';
 
 test('initial state is personalized for Osama with 6-pillar progress', () => {
   const state = createInitialAppState('2026-12-12');
@@ -172,4 +175,58 @@ test('pickArabicVoice normalizes underscore locales and selects best Arabic voic
   assert.equal(pickedEg?.lang, 'ar-EG');
 
   assert.equal(pickArabicVoice([{ lang: 'en-US', name: 'English' }]), undefined);
+});
+
+test('resolveAudioTier enforces Dad Voice -> Local MP3 -> Web Speech priority', () => {
+  assert.equal(resolveAudioTier({ hasDadClip: true, hasMp3File: true }), 'dad_voice');
+  assert.equal(resolveAudioTier({ hasDadClip: true, hasMp3File: false }), 'dad_voice');
+  assert.equal(resolveAudioTier({ hasDadClip: false, hasMp3File: true }), 'local_mp3');
+  assert.equal(resolveAudioTier({ hasDadClip: false, hasMp3File: false }), 'web_speech');
+});
+
+test('groupAudioManifest orders Welcome and Encouragement categories first', () => {
+  const grouped = groupAudioManifest([
+    { id: 'z1', category: 'مهام البطل', text: 'مهمة' },
+    { id: 'e1', category: 'التشجيع والفوز', text: 'فوز' },
+    { id: 'w1', category: 'الترحيب', text: 'مرحبا' },
+    { id: 'x1', category: 'عالم الاستكشاف', text: 'اسد' },
+  ]);
+  assert.deepEqual(
+    grouped.map((g) => g.category),
+    ['الترحيب', 'التشجيع والفوز', 'مهام البطل', 'عالم الاستكشاف']
+  );
+});
+
+test('audio manifest.json contains unique IDs and covers all games and missions', () => {
+  const manifestPath = path.resolve(process.cwd(), 'public/audio/manifest.json');
+  const raw = fs.readFileSync(manifestPath, 'utf-8');
+  const manifest = JSON.parse(raw) as { id: string; category: string; text: string }[];
+
+  assert.ok(Array.isArray(manifest) && manifest.length >= 80);
+  const idMap = new Map<string, { id: string; category: string; text: string }>();
+  for (const entry of manifest) {
+    assert.ok(entry.id && /^[A-Za-z0-9_]+$/.test(entry.id), `Invalid audio ID: ${entry.id}`);
+    assert.ok(entry.category && entry.text.trim().length > 0, `Empty text for ${entry.id}`);
+    assert.equal(idMap.has(entry.id), false, `Duplicate audio ID: ${entry.id}`);
+    idMap.set(entry.id, entry);
+  }
+
+  for (const card of EXPLORE_CARDS) {
+    assert.ok(idMap.has(card.explanationAudioId), `Missing ${card.explanationAudioId}`);
+    assert.ok(idMap.has(card.quizAudioId), `Missing ${card.quizAudioId}`);
+  }
+  for (const sc of SMART_HEART_SCENARIOS) {
+    assert.ok(idMap.has(sc.promptAudioId), `Missing ${sc.promptAudioId}`);
+    const correctOpt = sc.options.find((o) => o.isCorrect);
+    assert.ok(correctOpt?.feedbackAudioId && idMap.has(correctOpt.feedbackAudioId));
+  }
+  for (const m of DEFAULT_MISSIONS) {
+    assert.ok(m.voicePromptAudioId && idMap.has(m.voicePromptAudioId), `Missing mission audio ${m.voicePromptAudioId}`);
+  }
+  for (const mode of ['counting', 'compare', 'logic'] as const) {
+    for (let i = 0; i < 6; i++) {
+      const p = generateGeniusPuzzle(mode, 1, i);
+      assert.ok(idMap.has(p.promptAudioId), `Missing puzzle audio ${p.promptAudioId}`);
+    }
+  }
 });

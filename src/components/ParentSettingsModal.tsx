@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
+  CheckCircle2,
   Clock,
   Mic,
   Moon,
   Play,
   RotateCcw,
+  Settings,
   Square,
   Trash2,
   Upload,
@@ -16,17 +18,16 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { AppState } from '../engine/types';
+import { AppState, AudioManifestItem } from '../engine/types';
 import {
-  DAD_CLIP_SLOTS,
-  DadClipSlot,
   deleteDadVoiceClip,
   getArabicVoiceStatus,
-  getDadVoiceClip,
-  getSavedDadClipSlots,
-  playDadVoiceBlob,
+  getSavedDadAudioIds,
+  groupAudioManifest,
+  playAudio,
   saveDadVoiceClip,
   speakArabic,
+  stopAllAudio,
 } from '../engine/audio';
 import {
   deleteOsamaAvatar,
@@ -47,13 +48,9 @@ interface ParentSettingsModalProps {
   onTriggerSleepNow: () => void;
 }
 
-const TIME_LIMITS = [5, 15, 20, 30];
+type ParentTab = 'general' | 'studio';
 
-const SLOT_LABELS: Record<DadClipSlot, string> = {
-  clip_0: 'عبارة تشجيع ١',
-  clip_1: 'عبارة تشجيع ٢',
-  clip_2: 'عبارة تشجيع ٣',
-};
+const TIME_LIMITS = [5, 15, 20, 30];
 
 const CROP_VIEWPORT_SIZE = 240;
 const EXPORT_SIZE = 256;
@@ -68,13 +65,15 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
   onResetTodayTimer,
   onTriggerSleepNow,
 }) => {
-  // Dad Voice Recorder State
-  const [savedSlots, setSavedSlots] = useState<Record<DadClipSlot, boolean>>({
-    clip_0: false,
-    clip_1: false,
-    clip_2: false,
-  });
-  const [recordingSlot, setRecordingSlot] = useState<DadClipSlot | null>(null);
+  const [activeTab, setActiveTab] = useState<ParentTab>('general');
+
+  // Dad Audio Studio State (manifest.json + IndexedDB keyed by item.id)
+  const [manifestItems, setManifestItems] = useState<AudioManifestItem[]>([]);
+  const [manifestLoading, setManifestLoading] = useState(false);
+  const [manifestError, setManifestError] = useState<string | null>(null);
+  const [savedAudioIds, setSavedAudioIds] = useState<Set<string>>(() => new Set());
+  const [recordingId, setRecordingId] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>('الكل');
   const [micMessage, setMicMessage] = useState<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -90,22 +89,60 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const draggingRef = useRef(false);
 
+  const refreshSavedIds = useCallback(async () => {
+    const ids = await getSavedDadAudioIds();
+    setSavedAudioIds(ids);
+  }, []);
+
   useEffect(() => {
     if (open) {
-      getSavedDadClipSlots().then(setSavedSlots);
+      refreshSavedIds();
       setAvatarUrl(loadOsamaAvatar());
       setCropImage(null);
       setMicMessage(null);
       setAvatarMessage(null);
       setVoiceTestNote(null);
+
+      setManifestLoading(true);
+      setManifestError(null);
+      fetch('/audio/manifest.json')
+        .then((res) => {
+          if (!res.ok) throw new Error('manifest fetch failed');
+          return res.json() as Promise<AudioManifestItem[]>;
+        })
+        .then((data) => {
+          setManifestItems(Array.isArray(data) ? data : []);
+          setManifestLoading(false);
+        })
+        .catch(() => {
+          setManifestError('تعذّر تحميل قائمة الجمل الصوتية.');
+          setManifestLoading(false);
+        });
     }
+
     return () => {
       if (recorderRef.current && recorderRef.current.state !== 'inactive') {
         recorderRef.current.stop();
       }
       streamRef.current?.getTracks().forEach((t) => t.stop());
+      stopAllAudio();
     };
-  }, [open]);
+  }, [open, refreshSavedIds]);
+
+  const groupedManifest = useMemo(
+    () => groupAudioManifest(manifestItems),
+    [manifestItems]
+  );
+
+  const visibleGroups = useMemo(() => {
+    if (selectedCategory === 'الكل') return groupedManifest;
+    return groupedManifest.filter((g) => g.category === selectedCategory);
+  }, [groupedManifest, selectedCategory]);
+
+  const recordedManifestCount = useMemo(
+    () => manifestItems.filter((item) => savedAudioIds.has(item.id)).length,
+    [manifestItems, savedAudioIds]
+  );
 
   const drawCropPreview = useCallback(() => {
     const canvas = cropCanvasRef.current;
@@ -131,7 +168,6 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
       layout.drawH
     );
 
-    // Dim outside the circular face frame so the parent sees exact crop boundaries
     ctx.save();
     ctx.fillStyle = 'rgba(15, 23, 42, 0.56)';
     ctx.beginPath();
@@ -146,7 +182,6 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
     );
     ctx.fill('evenodd');
 
-    // Crisp circular guide border
     ctx.strokeStyle = '#FACC15';
     ctx.lineWidth = 3.5;
     ctx.beginPath();
@@ -242,7 +277,6 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
     const ctx = exportCanvas.getContext('2d');
     if (!ctx) return;
 
-    // Map viewport crop circle (radius 0.44 * CROP_VIEWPORT_SIZE) cleanly onto 256x256 output
     const scaleFactor = EXPORT_SIZE / (CROP_VIEWPORT_SIZE * 0.88);
     const layout = computeCropLayout(
       cropImage.naturalWidth || cropImage.width,
@@ -291,10 +325,12 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
   };
 
   // ============================================================================
-  // Dad Voice Recorder Handlers
+  // Dad Audio Studio Handlers (MediaRecorder -> IndexedDB by audioId)
   // ============================================================================
-  const startRecording = async (slot: DadClipSlot) => {
+  const startRecording = async (audioId: string) => {
     setMicMessage(null);
+    stopAllAudio();
+
     if (
       typeof navigator === 'undefined' ||
       !navigator.mediaDevices?.getUserMedia ||
@@ -317,18 +353,19 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
 
       recorder.onstop = async () => {
         const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-        await saveDadVoiceClip(slot, blob);
-        const updated = await getSavedDadClipSlots();
-        setSavedSlots(updated);
-        setRecordingSlot(null);
-        setMicMessage('تم حفظ صوت الأب بنجاح!');
+        if (blob.size > 0) {
+          await saveDadVoiceClip(audioId, blob);
+          await refreshSavedIds();
+          setMicMessage('تم حفظ تسجيل صوت الأب لهذا النص بنجاح!');
+        }
+        setRecordingId(null);
         stream.getTracks().forEach((t) => t.stop());
       };
 
-      setRecordingSlot(slot);
+      setRecordingId(audioId);
       recorder.start();
     } catch {
-      setRecordingSlot(null);
+      setRecordingId(null);
       setMicMessage('يرجى السماح بصلاحية الميكروفون لتسجيل صوت الأب.');
     }
   };
@@ -339,17 +376,15 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
     }
   };
 
-  const handlePlaySlot = async (slot: DadClipSlot) => {
-    const blob = await getDadVoiceClip(slot);
-    if (blob) {
-      await playDadVoiceBlob(blob);
-    }
+  const handlePreviewAudio = async (item: AudioManifestItem) => {
+    await playAudio(item.id, item.text, true);
   };
 
-  const handleDeleteSlot = async (slot: DadClipSlot) => {
-    await deleteDadVoiceClip(slot);
-    const updated = await getSavedDadClipSlots();
-    setSavedSlots(updated);
+  const handleDeleteClip = async (audioId: string) => {
+    stopAllAudio();
+    await deleteDadVoiceClip(audioId);
+    await refreshSavedIds();
+    setMicMessage('تم حذف تسجيل الأب لهذا النص.');
   };
 
   return (
@@ -359,374 +394,501 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
       aria-modal="true"
       aria-label="إعدادات الأب والتحكم بالوقت"
     >
-      <div className="clay-card w-full max-w-xl p-6 space-y-5 my-auto max-h-[92vh] overflow-y-auto">
-        <div className="flex items-center justify-between">
+      <div className="clay-card w-full max-w-2xl p-5 sm:p-6 space-y-5 my-auto max-h-[92vh] overflow-y-auto">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <h3 className="font-display text-xl font-black text-stone-900">
               لوحة تحكم الوالدين
             </h3>
             <p className="text-xs font-bold text-stone-500">
-              تخصيص صورة البطل أسامة، صوت الأب، ووقت الشاشة
+              تخصيص صورة أسامة، استوديو تسجيل صوت الأب، ووقت الشاشة
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="إغلاق الإعدادات"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-2xl bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-2xl bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* 5-Skill Progress Summary */}
-        <div className="clay-inset grid grid-cols-2 sm:grid-cols-5 gap-2.5 p-3.5 text-center">
-          <div>
-            <p className="text-[11px] font-bold text-stone-500">الاستكشاف</p>
-            <p className="font-display text-base font-black text-stone-900 tabular-nums">
-              {appState.completedExploreIds.length}/12
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-bold text-stone-500">العبقري</p>
-            <p className="font-display text-base font-black text-stone-900 tabular-nums">
-              م {appState.progress.genius.level}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-bold text-stone-500">الذاكرة</p>
-            <p className="font-display text-base font-black text-stone-900 tabular-nums">
-              م {appState.progress.memory.level}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-bold text-stone-500">القلب</p>
-            <p className="font-display text-base font-black text-stone-900 tabular-nums">
-              {appState.completedHeartIds.length}/10
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-bold text-stone-500">الإبداع</p>
-            <p className="font-display text-base font-black text-stone-900 tabular-nums">
-              {appState.creativeDrawingsCount} لوحة
-            </p>
-          </div>
+        {/* 2-Tab Navigation */}
+        <div
+          className="clay-inset grid grid-cols-2 gap-2 p-1.5"
+          role="tablist"
+          aria-label="أقسام لوحة الوالدين"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'general'}
+            onClick={() => setActiveTab('general')}
+            className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-3 py-2 font-display text-sm font-black transition-all cursor-pointer ${
+              activeTab === 'general'
+                ? 'bg-sky-600 text-white shadow-md'
+                : 'text-stone-700 hover:bg-white/60'
+            }`}
+          >
+            <Settings className="h-4 w-4" />
+            <span>الإعدادات وصورة البطل</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'studio'}
+            onClick={() => setActiveTab('studio')}
+            className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-3 py-2 font-display text-sm font-black transition-all cursor-pointer ${
+              activeTab === 'studio'
+                ? 'bg-emerald-600 text-white shadow-md'
+                : 'text-stone-700 hover:bg-white/60'
+            }`}
+          >
+            <Mic className="h-4 w-4" />
+            <span>استوديو صوت الأب 🎙️</span>
+          </button>
         </div>
 
-        {/* Osama Hero Face Photo Uploader & Interactive Cropper */}
-        <div className="clay-surface-warm p-4 space-y-3 border-2 border-amber-200/80">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h4 className="font-display text-base font-black text-stone-900 flex items-center gap-1.5">
-                <Camera className="h-4 w-4 text-amber-600" />
-                صورة البطل أسامة
-              </h4>
-              <p className="text-xs font-bold text-stone-500">
-                اختر صورة لوجه أسامة لتظهر على الشخصية المتحركة داخل الجهاز فقط
-              </p>
+        {activeTab === 'general' ? (
+          <div className="space-y-5">
+            {/* 5-Skill Progress Summary */}
+            <div className="clay-inset grid grid-cols-2 sm:grid-cols-5 gap-2.5 p-3.5 text-center">
+              <div>
+                <p className="text-[11px] font-bold text-stone-500">الاستكشاف</p>
+                <p className="font-display text-base font-black text-stone-900 tabular-nums">
+                  {appState.completedExploreIds.length}/12
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-bold text-stone-500">العبقري</p>
+                <p className="font-display text-base font-black text-stone-900 tabular-nums">
+                  م {appState.progress.genius.level}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-bold text-stone-500">الذاكرة</p>
+                <p className="font-display text-base font-black text-stone-900 tabular-nums">
+                  م {appState.progress.memory.level}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-bold text-stone-500">القلب</p>
+                <p className="font-display text-base font-black text-stone-900 tabular-nums">
+                  {appState.completedHeartIds.length}/10
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-bold text-stone-500">الإبداع</p>
+                <p className="font-display text-base font-black text-stone-900 tabular-nums">
+                  {appState.creativeDrawingsCount} لوحة
+                </p>
+              </div>
             </div>
 
-            {/* Live Avatar Mini Preview */}
-            <div className="h-16 w-16 rounded-2xl bg-sky-50 border border-sky-200 p-1 shrink-0 flex items-center justify-center">
-              <OsamaHeroAvatar
-                mode="celebrate"
-                avatarDataUrl={avatarUrl}
-                className="w-14 h-14"
+            {/* Osama Hero Face Photo Uploader & Interactive Cropper */}
+            <div className="clay-surface-warm p-4 space-y-3 border-2 border-amber-200/80">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h4 className="font-display text-base font-black text-stone-900 flex items-center gap-1.5">
+                    <Camera className="h-4 w-4 text-amber-600" />
+                    صورة البطل أسامة
+                  </h4>
+                  <p className="text-xs font-bold text-stone-500">
+                    اختر صورة لوجه أسامة لتظهر على الشخصية المتحركة داخل الجهاز فقط
+                  </p>
+                </div>
+
+                {/* Live Avatar Mini Preview */}
+                <div className="h-16 w-16 rounded-2xl bg-sky-50 border border-sky-200 p-1 shrink-0 flex items-center justify-center">
+                  <OsamaHeroAvatar
+                    mode="celebrate"
+                    avatarDataUrl={avatarUrl}
+                    className="w-14 h-14"
+                  />
+                </div>
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleSelectPhoto}
+                data-testid="avatar-file-input"
+                className="hidden"
               />
-            </div>
-          </div>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleSelectPhoto}
-            data-testid="avatar-file-input"
-            className="hidden"
-          />
+              {!cropImage ? (
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="clay-btn flex min-h-[48px] flex-1 items-center justify-center gap-2 bg-amber-400 px-4 py-2 font-display text-sm font-black text-stone-950 cursor-pointer"
+                  >
+                    <Upload className="h-4 w-4" />
+                    <span>{avatarUrl ? 'تغيير صورة أسامة' : 'رفع صورة لأسامة'}</span>
+                  </button>
 
-          {!cropImage ? (
-            <div className="flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="clay-btn flex min-h-[48px] flex-1 items-center justify-center gap-2 bg-amber-400 px-4 py-2 font-display text-sm font-black text-stone-950 cursor-pointer"
-              >
-                <Upload className="h-4 w-4" />
-                <span>{avatarUrl ? 'تغيير صورة أسامة' : 'رفع صورة لأسامة'}</span>
-              </button>
-
-              {avatarUrl && (
-                <button
-                  type="button"
-                  onClick={handleDeleteAvatar}
-                  className="clay-tile flex min-h-[48px] items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-rose-600 cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  <span>حذف الصورة والعودة للشخصية الافتراضية</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            /* Interactive Face Cropper */
-            <div
-              className="rounded-3xl bg-white p-4 shadow-inner space-y-3"
-              data-testid="face-cropper-panel"
-            >
-              <p className="text-center font-display text-xs font-extrabold text-stone-700">
-                اسحب الصورة بالإصبع أو الماوس واضبط التكبير ليكون وجه أسامة داخل الدائرة
-              </p>
-
-              <div className="flex justify-center">
-                <canvas
-                  ref={cropCanvasRef}
-                  width={CROP_VIEWPORT_SIZE}
-                  height={CROP_VIEWPORT_SIZE}
-                  data-testid="face-cropper-canvas"
-                  onPointerDown={handleCropPointerDown}
-                  className="rounded-3xl border-2 border-stone-200 cursor-grab active:cursor-grabbing touch-none shadow-md"
-                />
-              </div>
-
-              {/* Zoom Slider */}
-              <div className="flex items-center gap-2.5 px-2">
-                <button
-                  type="button"
-                  onClick={() => setZoom((z) => Math.max(1, Number((z - 0.15).toFixed(2))))}
-                  aria-label="تصغير الصورة"
-                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-stone-100 text-stone-700 cursor-pointer"
-                >
-                  <ZoomOut className="h-4 w-4" />
-                </button>
-                <input
-                  type="range"
-                  min={1}
-                  max={3}
-                  step={0.05}
-                  value={zoom}
-                  onChange={(e) => setZoom(Number(e.target.value))}
-                  aria-label="تكبير وتصغير الوجه"
-                  className="flex-1 accent-amber-500 cursor-pointer"
-                />
-                <button
-                  type="button"
-                  onClick={() => setZoom((z) => Math.min(3, Number((z + 0.15).toFixed(2))))}
-                  aria-label="تكبير الصورة"
-                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-stone-100 text-stone-700 cursor-pointer"
-                >
-                  <ZoomIn className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* Save / Cancel Crop */}
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setCropImage(null)}
-                  className="clay-tile min-h-[46px] px-4 py-2 text-sm font-extrabold text-stone-700 cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveCroppedAvatar}
-                  className="clay-btn flex min-h-[46px] flex-1 items-center justify-center gap-2 bg-emerald-600 px-4 py-2 font-display text-sm font-black text-white cursor-pointer"
-                >
-                  <Check className="h-4 w-4" />
-                  <span>حفظ</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {avatarMessage && (
-            <p className="text-xs font-extrabold text-emerald-700">{avatarMessage}</p>
-          )}
-        </div>
-
-        {/* Dad's Voice Encouragement Recorder */}
-        <div className="clay-surface-warm p-4 space-y-3">
-          <div>
-            <h4 className="font-display text-sm font-black text-stone-900">
-              صوت الأب التشجيعي (يعمل عند فوز أسامة)
-            </h4>
-            <p className="text-xs font-bold text-stone-500">
-              سجّل حتى ٣ عبارات قصيرة بصوتك لتشجيع أسامة تلقائياً عند الفوز
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            {DAD_CLIP_SLOTS.map((slot) => {
-              const hasClip = savedSlots[slot];
-              const isRecording = recordingSlot === slot;
-              return (
+                  {avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteAvatar}
+                      className="clay-tile flex min-h-[48px] items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span>حذف الصورة والعودة للشخصية الافتراضية</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
                 <div
-                  key={slot}
-                  className="flex items-center justify-between gap-2 rounded-2xl bg-white px-3.5 py-2.5 shadow-sm"
+                  className="rounded-3xl bg-white p-4 shadow-inner space-y-3"
+                  data-testid="face-cropper-panel"
                 >
-                  <span className="font-display text-sm font-extrabold text-stone-800">
-                    {SLOT_LABELS[slot]}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {isRecording ? (
-                      <button
-                        type="button"
-                        onClick={stopRecording}
-                        className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer"
-                      >
-                        <Square className="h-3.5 w-3.5 fill-white" />
-                        <span>إيقاف</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={recordingSlot !== null}
-                        onClick={() => startRecording(slot)}
-                        className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer disabled:opacity-50"
-                      >
-                        <Mic className="h-3.5 w-3.5" />
-                        <span>{hasClip ? 'إعادة تسجيل' : 'تسجيل'}</span>
-                      </button>
-                    )}
+                  <p className="text-center font-display text-xs font-extrabold text-stone-700">
+                    اسحب الصورة بالإصبع أو الماوس واضبط التكبير ليكون وجه أسامة داخل الدائرة
+                  </p>
 
-                    {hasClip && !isRecording && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handlePlaySlot(slot)}
-                          aria-label={`تشغيل ${SLOT_LABELS[slot]}`}
-                          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 cursor-pointer"
-                        >
-                          <Play className="h-4 w-4 fill-emerald-700" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSlot(slot)}
-                          aria-label={`حذف ${SLOT_LABELS[slot]}`}
-                          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-rose-100 text-rose-600 cursor-pointer"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </>
-                    )}
+                  <div className="flex justify-center">
+                    <canvas
+                      ref={cropCanvasRef}
+                      width={CROP_VIEWPORT_SIZE}
+                      height={CROP_VIEWPORT_SIZE}
+                      data-testid="face-cropper-canvas"
+                      onPointerDown={handleCropPointerDown}
+                      className="rounded-3xl border-2 border-stone-200 cursor-grab active:cursor-grabbing touch-none shadow-md"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2.5 px-2">
+                    <button
+                      type="button"
+                      onClick={() => setZoom((z) => Math.max(1, Number((z - 0.15).toFixed(2))))}
+                      aria-label="تصغير الصورة"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-stone-100 text-stone-700 cursor-pointer"
+                    >
+                      <ZoomOut className="h-4 w-4" />
+                    </button>
+                    <input
+                      type="range"
+                      min={1}
+                      max={3}
+                      step={0.05}
+                      value={zoom}
+                      onChange={(e) => setZoom(Number(e.target.value))}
+                      aria-label="تكبير وتصغير الوجه"
+                      className="flex-1 accent-amber-500 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setZoom((z) => Math.min(3, Number((z + 0.15).toFixed(2))))}
+                      aria-label="تكبير الصورة"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-stone-100 text-stone-700 cursor-pointer"
+                    >
+                      <ZoomIn className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="flex gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setCropImage(null)}
+                      className="clay-tile min-h-[46px] px-4 py-2 text-sm font-extrabold text-stone-700 cursor-pointer"
+                    >
+                      إلغاء
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveCroppedAvatar}
+                      className="clay-btn flex min-h-[46px] flex-1 items-center justify-center gap-2 bg-emerald-600 px-4 py-2 font-display text-sm font-black text-white cursor-pointer"
+                    >
+                      <Check className="h-4 w-4" />
+                      <span>حفظ</span>
+                    </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              )}
 
-          {micMessage && (
-            <p className="text-xs font-extrabold text-sky-700">{micMessage}</p>
-          )}
-        </div>
+              {avatarMessage && (
+                <p className="text-xs font-extrabold text-emerald-700">{avatarMessage}</p>
+              )}
+            </div>
 
-        {/* Daily Screen Time Selector */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <span className="flex items-center gap-1.5 font-display text-sm font-extrabold text-stone-800">
-              <Clock className="h-4 w-4 text-sky-600" />
-              الحد اليومي للشاشة
-            </span>
-            <span className="text-xs font-bold text-stone-500 tabular-nums">
-              المستخدم اليوم: {usedMinutes} من {appState.settings.dailyLimitMinutes} دقيقة
-            </span>
-          </div>
-          <div className="grid grid-cols-4 gap-2">
-            {TIME_LIMITS.map((mins) => (
+            {/* Daily Screen Time Selector */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 font-display text-sm font-extrabold text-stone-800">
+                  <Clock className="h-4 w-4 text-sky-600" />
+                  الحد اليومي للشاشة
+                </span>
+                <span className="text-xs font-bold text-stone-500 tabular-nums">
+                  المستخدم اليوم: {usedMinutes} من {appState.settings.dailyLimitMinutes} دقيقة
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {TIME_LIMITS.map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => onUpdateLimit(mins)}
+                    className={`min-h-[44px] rounded-2xl py-2 font-display text-sm font-black tabular-nums cursor-pointer transition-all ${
+                      appState.settings.dailyLimitMinutes === mins
+                        ? 'bg-sky-600 text-white shadow-md'
+                        : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                    }`}
+                  >
+                    {mins} د
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Audio Toggles */}
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={onToggleVoice}
+                  className="clay-tile flex min-h-[48px] items-center justify-center gap-2 px-3 py-2.5 text-sm font-extrabold text-stone-800 cursor-pointer"
+                >
+                  {appState.settings.voiceEnabled ? (
+                    <Volume2 className="h-5 w-5 text-emerald-600" />
+                  ) : (
+                    <VolumeX className="h-5 w-5 text-stone-400" />
+                  )}
+                  <span>النطق: {appState.settings.voiceEnabled ? 'مفعّل' : 'مكتوم'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleSfx}
+                  className="clay-tile flex min-h-[48px] items-center justify-center gap-2 px-3 py-2.5 text-sm font-extrabold text-stone-800 cursor-pointer"
+                >
+                  {appState.settings.sfxEnabled ? (
+                    <Volume2 className="h-5 w-5 text-amber-600" />
+                  ) : (
+                    <VolumeX className="h-5 w-5 text-stone-400" />
+                  )}
+                  <span>المؤثرات: {appState.settings.sfxEnabled ? 'مفعّلة' : 'مكتومة'}</span>
+                </button>
+              </div>
+
               <button
-                key={mins}
                 type="button"
-                onClick={() => onUpdateLimit(mins)}
-                className={`min-h-[44px] rounded-2xl py-2 font-display text-sm font-black tabular-nums cursor-pointer transition-all ${
-                  appState.settings.dailyLimitMinutes === mins
-                    ? 'bg-sky-600 text-white shadow-md'
-                    : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-                }`}
+                onClick={() => {
+                  const status = getArabicVoiceStatus();
+                  speakArabic('أهلاً يا أسامة البطل، النطق العربي يعمل الآن!', true);
+                  if (!status.supported) {
+                    setVoiceTestNote('هذا المتصفح لا يدعم النطق التلقائي.');
+                  } else if (!status.hasArabicVoice) {
+                    setVoiceTestNote(
+                      'تنبيه: الهاتف لا يحتوي على حزمة صوت عربي مفعّلة في إعدادات النظام. يُنصح بتسجيل عبارات الترحيب والتشجيع من تبويب «استوديو صوت الأب» أعلاه!'
+                    );
+                  } else {
+                    setVoiceTestNote(`تم تشغيل صوت تجريبي باستخدام: ${status.arabicVoiceName}`);
+                  }
+                }}
+                className="clay-tile flex min-h-[44px] w-full items-center justify-center gap-2 px-3 py-2 text-xs font-extrabold text-sky-700 cursor-pointer"
               >
-                {mins} د
+                <Volume2 className="h-4 w-4" />
+                <span>اختبار محرك النطق على هذا الجهاز</span>
               </button>
-            ))}
-          </div>
-        </div>
 
-        {/* Audio Toggles */}
-        <div className="space-y-2.5">
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={onToggleVoice}
-              className="clay-tile flex min-h-[48px] items-center justify-center gap-2 px-3 py-2.5 text-sm font-extrabold text-stone-800 cursor-pointer"
-            >
-              {appState.settings.voiceEnabled ? (
-                <Volume2 className="h-5 w-5 text-emerald-600" />
-              ) : (
-                <VolumeX className="h-5 w-5 text-stone-400" />
+              {voiceTestNote && (
+                <p className="text-xs font-bold text-stone-600 leading-relaxed px-1">
+                  {voiceTestNote}
+                </p>
               )}
-              <span>النطق: {appState.settings.voiceEnabled ? 'مفعّل' : 'مكتوم'}</span>
-            </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={onToggleSfx}
-              className="clay-tile flex min-h-[48px] items-center justify-center gap-2 px-3 py-2.5 text-sm font-extrabold text-stone-800 cursor-pointer"
-            >
-              {appState.settings.sfxEnabled ? (
-                <Volume2 className="h-5 w-5 text-amber-600" />
-              ) : (
-                <VolumeX className="h-5 w-5 text-stone-400" />
-              )}
-              <span>المؤثرات: {appState.settings.sfxEnabled ? 'مفعّلة' : 'مكتومة'}</span>
-            </button>
+            {/* Anti-addiction Timer Controls */}
+            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onResetTodayTimer}
+                className="clay-tile flex min-h-[48px] flex-1 items-center justify-center gap-2 px-4 py-2.5 text-sm font-extrabold text-emerald-700 cursor-pointer"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>تجديد وقت اللعب اليوم</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onTriggerSleepNow}
+                className="clay-btn flex min-h-[48px] flex-1 items-center justify-center gap-2 bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white cursor-pointer"
+              >
+                <Moon className="h-4 w-4" />
+                <span>تشغيل وضع النوم الآن</span>
+              </button>
+            </div>
           </div>
+        ) : (
+          /* Dad Audio Studio Tab */
+          <div className="space-y-4" data-testid="dad-audio-studio">
+            <div className="clay-surface-warm p-4 space-y-2 border-2 border-emerald-200/80">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-display text-base font-black text-stone-900">
+                    استوديو تسجيل صوت الأب
+                  </h4>
+                  <p className="text-xs font-bold text-stone-600">
+                    اقرأ أي جملة بصوتك ليسمعها أسامة فوراً بدون الحاجة لصوت الهاتف الآلي. الأولوية دائماً لتسجيلك!
+                  </p>
+                </div>
+                <span className="rounded-full bg-emerald-100 px-3 py-1 font-display text-xs font-black text-emerald-800 tabular-nums shrink-0">
+                  مسجّل {recordedManifestCount} / {manifestItems.length}
+                </span>
+              </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              const status = getArabicVoiceStatus();
-              speakArabic('أهلاً يا أسامة البطل، النطق العربي يعمل الآن!', true);
-              if (!status.supported) {
-                setVoiceTestNote('هذا المتصفح لا يدعم النطق التلقائي.');
-              } else if (!status.hasArabicVoice) {
-                setVoiceTestNote(
-                  'تنبيه: الهاتف لا يحتوي على حزمة صوت عربي مفعّلة في إعدادات النظام (تحويل النص إلى كلام). فعّل الصوت العربي من إعدادات الجهاز أو سجّل عبارات بصوتك أعلاه.'
-                );
-              } else {
-                setVoiceTestNote(`تم تشغيل صوت تجريبي باستخدام: ${status.arabicVoiceName}`);
-              }
-            }}
-            className="clay-tile flex min-h-[44px] w-full items-center justify-center gap-2 px-3 py-2 text-xs font-extrabold text-sky-700 cursor-pointer"
-          >
-            <Volume2 className="h-4 w-4" />
-            <span>اختبار النطق العربي على هذا الجهاز</span>
-          </button>
+              {micMessage && (
+                <p className="text-xs font-extrabold text-sky-700">{micMessage}</p>
+              )}
+            </div>
 
-          {voiceTestNote && (
-            <p className="text-xs font-bold text-stone-600 leading-relaxed px-1">
-              {voiceTestNote}
-            </p>
-          )}
-        </div>
+            {/* Category Quick Filter */}
+            {groupedManifest.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('الكل')}
+                  className={`min-h-[38px] rounded-xl px-3 py-1.5 text-xs font-extrabold cursor-pointer transition-all ${
+                    selectedCategory === 'الكل'
+                      ? 'bg-stone-900 text-white shadow-sm'
+                      : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  }`}
+                >
+                  الكل ({manifestItems.length})
+                </button>
+                {groupedManifest.map((group) => (
+                  <button
+                    key={group.category}
+                    type="button"
+                    onClick={() => setSelectedCategory(group.category)}
+                    className={`min-h-[38px] rounded-xl px-3 py-1.5 text-xs font-extrabold cursor-pointer transition-all ${
+                      selectedCategory === group.category
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                    }`}
+                  >
+                    {group.category} ({group.items.length})
+                  </button>
+                ))}
+              </div>
+            )}
 
-        {/* Anti-addiction Timer Controls */}
-        <div className="flex flex-col sm:flex-row gap-3 pt-1">
-          <button
-            type="button"
-            onClick={onResetTodayTimer}
-            className="clay-tile flex min-h-[48px] flex-1 items-center justify-center gap-2 px-4 py-2.5 text-sm font-extrabold text-emerald-700 cursor-pointer"
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>تجديد وقت اللعب اليوم</span>
-          </button>
+            {manifestLoading && (
+              <p className="py-6 text-center text-sm font-bold text-stone-500">
+                جاري تحميل قائمة الجمل الصوتية...
+              </p>
+            )}
 
-          <button
-            type="button"
-            onClick={onTriggerSleepNow}
-            className="clay-btn flex min-h-[48px] flex-1 items-center justify-center gap-2 bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white cursor-pointer"
-          >
-            <Moon className="h-4 w-4" />
-            <span>تشغيل وضع النوم الآن</span>
-          </button>
-        </div>
+            {manifestError && (
+              <p className="rounded-2xl bg-rose-50 p-4 text-center text-sm font-bold text-rose-700">
+                {manifestError}
+              </p>
+            )}
+
+            {/* Grouped Manifest Phrases */}
+            <div className="space-y-4">
+              {visibleGroups.map((group) => (
+                <div key={group.category} className="space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <h5 className="font-display text-sm font-black text-stone-800">
+                      {group.category}
+                    </h5>
+                    <span className="text-[11px] font-bold text-stone-500 tabular-nums">
+                      {group.items.filter((i) => savedAudioIds.has(i.id)).length} / {group.items.length} مسجّل
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {group.items.map((item) => {
+                      const hasDadVoice = savedAudioIds.has(item.id);
+                      const isRecording = recordingId === item.id;
+                      return (
+                        <div
+                          key={item.id}
+                          data-testid={`studio-item-${item.id}`}
+                          className={`rounded-2xl border p-3.5 transition-colors ${
+                            hasDadVoice
+                              ? 'border-emerald-300 bg-emerald-50/70'
+                              : 'border-stone-200 bg-white'
+                          }`}
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {hasDadVoice && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                                    <CheckCircle2 className="h-3 w-3" />
+                                    <span>مسجّل بصوت الأب</span>
+                                  </span>
+                                )}
+                                <span className="text-[11px] font-mono text-stone-400">
+                                  {item.id}
+                                </span>
+                              </div>
+                              <p className="font-display text-sm font-bold text-stone-900 leading-relaxed">
+                                {item.text}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {isRecording ? (
+                                <button
+                                  type="button"
+                                  onClick={stopRecording}
+                                  aria-label={`إيقاف تسجيل ${item.id}`}
+                                  className="flex min-h-[42px] items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-extrabold text-white cursor-pointer"
+                                >
+                                  <Square className="h-3.5 w-3.5 fill-white" />
+                                  <span>إيقاف</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={recordingId !== null}
+                                  onClick={() => startRecording(item.id)}
+                                  aria-label={`تسجيل بصوت الأب: ${item.text}`}
+                                  className="flex min-h-[42px] items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer disabled:opacity-50"
+                                >
+                                  <Mic className="h-3.5 w-3.5" />
+                                  <span>{hasDadVoice ? 'إعادة تسجيل' : 'تسجيل'}</span>
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handlePreviewAudio(item)}
+                                aria-label={`استماع: ${item.text}`}
+                                className="flex min-h-[42px] items-center gap-1 rounded-xl bg-amber-100 px-3 py-1.5 text-xs font-extrabold text-amber-900 hover:bg-amber-200 cursor-pointer"
+                              >
+                                <Play className="h-3.5 w-3.5 fill-amber-800" />
+                                <span>استماع</span>
+                              </button>
+
+                              {hasDadVoice && !isRecording && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteClip(item.id)}
+                                  aria-label={`حذف التسجيل: ${item.text}`}
+                                  className="flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl bg-rose-100 text-rose-600 hover:bg-rose-200 cursor-pointer"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

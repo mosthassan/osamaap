@@ -207,10 +207,56 @@ export function playSound(type: SoundEffectType, enabled: boolean = true): void 
   }
 }
 
+export type AudioPlaybackTier = 'dad_voice' | 'local_mp3' | 'web_speech';
+
+export function resolveAudioTier(opts: {
+  hasDadClip: boolean;
+  hasMp3File: boolean;
+}): AudioPlaybackTier {
+  if (opts.hasDadClip) return 'dad_voice';
+  if (opts.hasMp3File) return 'local_mp3';
+  return 'web_speech';
+}
+
+export const PRIORITY_AUDIO_CATEGORIES = ['الترحيب', 'التشجيع والفوز'];
+
+export interface AudioManifestCategoryGroup<T extends { id: string; category: string; text: string }> {
+  category: string;
+  items: T[];
+}
+
+export function groupAudioManifest<T extends { id: string; category: string; text: string }>(
+  items: T[]
+): AudioManifestCategoryGroup<T>[] {
+  const byCategory = new Map<string, T[]>();
+  for (const item of items) {
+    const list = byCategory.get(item.category) ?? [];
+    list.push(item);
+    byCategory.set(item.category, list);
+  }
+
+  const orderedCategories: string[] = [];
+  for (const priority of PRIORITY_AUDIO_CATEGORIES) {
+    if (byCategory.has(priority)) orderedCategories.push(priority);
+  }
+  for (const cat of byCategory.keys()) {
+    if (!PRIORITY_AUDIO_CATEGORIES.includes(cat)) orderedCategories.push(cat);
+  }
+
+  return orderedCategories.map((category) => ({
+    category,
+    items: byCategory.get(category) ?? [],
+  }));
+}
+
 let pendingSpeakTimer: number | null = null;
 let activeUtterance: SpeechSynthesisUtterance | null = null;
 let speechUnlocked = false;
 let cachedVoices: SpeechSynthesisVoice[] = [];
+let currentHtmlAudio: HTMLAudioElement | null = null;
+let currentObjectUrl: string | null = null;
+let playbackToken = 0;
+const mp3AvailabilityCache = new Map<string, boolean>();
 
 function refreshVoices(): SpeechSynthesisVoice[] {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
@@ -294,8 +340,55 @@ export function unlockMobileAudio(): void {
   }
 }
 
+function clearCurrentHtmlAudio(): void {
+  if (currentHtmlAudio) {
+    try {
+      currentHtmlAudio.onended = null;
+      currentHtmlAudio.onerror = null;
+      currentHtmlAudio.pause();
+      currentHtmlAudio.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    currentHtmlAudio = null;
+  }
+  if (currentObjectUrl) {
+    try {
+      URL.revokeObjectURL(currentObjectUrl);
+    } catch {
+      // ignore
+    }
+    currentObjectUrl = null;
+  }
+}
+
+export function stopSpeech(): void {
+  if (pendingSpeakTimer !== null) {
+    window.clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
+  }
+  activeUtterance = null;
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Stops every active audio channel (HTML5 Audio, pending async audio lookups, and Web Speech)
+ * so sounds never overlap when Osama taps rapidly between cards or buttons.
+ */
+export function stopAllAudio(): void {
+  playbackToken += 1;
+  clearCurrentHtmlAudio();
+  stopSpeech();
+}
+
 export function speakArabic(text: string, enabled: boolean = true): void {
-  if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+  if (!enabled || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) {
     return;
   }
   try {
@@ -352,29 +445,15 @@ export function speakArabic(text: string, enabled: boolean = true): void {
   }
 }
 
-export function stopSpeech(): void {
-  if (pendingSpeakTimer !== null) {
-    window.clearTimeout(pendingSpeakTimer);
-    pendingSpeakTimer = null;
-  }
-  activeUtterance = null;
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch {
-      // ignore
-    }
-  }
-}
-
 // ============================================================================
-// Dad's Recorded Encouragement Clips (IndexedDB Local Persistence)
+// 3-Tier Hybrid Audio Engine:
+//   Tier 1: Dad's Recorded Voice in IndexedDB (keyed by audioId)
+//   Tier 2: Pre-generated local MP3 (/audio/${audioId}.mp3)
+//   Tier 3: Web Speech API fallback (speakArabic)
 // ============================================================================
 
 const DAD_DB_NAME = 'osama_dad_voice_db';
 const DAD_STORE_NAME = 'clips';
-export type DadClipSlot = 'clip_0' | 'clip_1' | 'clip_2';
-export const DAD_CLIP_SLOTS: DadClipSlot[] = ['clip_0', 'clip_1', 'clip_2'];
 
 function openDadVoiceDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -394,11 +473,11 @@ function openDadVoiceDB(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveDadVoiceClip(slot: DadClipSlot, blob: Blob): Promise<void> {
+export async function saveDadVoiceClip(audioId: string, blob: Blob): Promise<void> {
   const db = await openDadVoiceDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(DAD_STORE_NAME, 'readwrite');
-    tx.objectStore(DAD_STORE_NAME).put(blob, slot);
+    tx.objectStore(DAD_STORE_NAME).put(blob, audioId);
     tx.oncomplete = () => {
       db.close();
       resolve();
@@ -410,12 +489,12 @@ export async function saveDadVoiceClip(slot: DadClipSlot, blob: Blob): Promise<v
   });
 }
 
-export async function getDadVoiceClip(slot: DadClipSlot): Promise<Blob | null> {
+export async function getDadVoiceClip(audioId: string): Promise<Blob | null> {
   try {
     const db = await openDadVoiceDB();
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(DAD_STORE_NAME, 'readonly');
-      const req = tx.objectStore(DAD_STORE_NAME).get(slot);
+      const req = tx.objectStore(DAD_STORE_NAME).get(audioId);
       req.onsuccess = () => {
         db.close();
         resolve((req.result as Blob | undefined) ?? null);
@@ -430,12 +509,12 @@ export async function getDadVoiceClip(slot: DadClipSlot): Promise<Blob | null> {
   }
 }
 
-export async function deleteDadVoiceClip(slot: DadClipSlot): Promise<void> {
+export async function deleteDadVoiceClip(audioId: string): Promise<void> {
   try {
     const db = await openDadVoiceDB();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(DAD_STORE_NAME, 'readwrite');
-      tx.objectStore(DAD_STORE_NAME).delete(slot);
+      tx.objectStore(DAD_STORE_NAME).delete(audioId);
       tx.oncomplete = () => {
         db.close();
         resolve();
@@ -450,51 +529,207 @@ export async function deleteDadVoiceClip(slot: DadClipSlot): Promise<void> {
   }
 }
 
-export async function getSavedDadClipSlots(): Promise<Record<DadClipSlot, boolean>> {
-  const result: Record<DadClipSlot, boolean> = {
-    clip_0: false,
-    clip_1: false,
-    clip_2: false,
-  };
-  for (const slot of DAD_CLIP_SLOTS) {
-    const clip = await getDadVoiceClip(slot);
-    result[slot] = clip !== null;
+export async function getSavedDadAudioIds(): Promise<Set<string>> {
+  try {
+    const db = await openDadVoiceDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(DAD_STORE_NAME, 'readonly');
+      const req = tx.objectStore(DAD_STORE_NAME).getAllKeys();
+      req.onsuccess = () => {
+        db.close();
+        resolve(new Set((req.result || []).map((k) => String(k))));
+      };
+      req.onerror = () => {
+        db.close();
+        reject(req.error);
+      };
+    });
+  } catch {
+    return new Set();
   }
-  return result;
 }
 
-export async function playDadVoiceBlob(blob: Blob): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
+async function playHtmlAudioSource(
+  src: string,
+  isObjectUrl: boolean,
+  token: number
+): Promise<boolean> {
+  if (typeof window === 'undefined' || token !== playbackToken) {
+    if (isObjectUrl) URL.revokeObjectURL(src);
+    return false;
+  }
+
+  clearCurrentHtmlAudio();
+
   try {
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    audio.onended = () => URL.revokeObjectURL(url);
-    audio.onerror = () => URL.revokeObjectURL(url);
+    const audio = new Audio(src);
+    currentHtmlAudio = audio;
+    currentObjectUrl = isObjectUrl ? src : null;
+
+    const cleanup = () => {
+      if (currentHtmlAudio === audio) {
+        currentHtmlAudio = null;
+      }
+      if (isObjectUrl) {
+        if (currentObjectUrl === src) currentObjectUrl = null;
+        try {
+          URL.revokeObjectURL(src);
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    audio.onended = cleanup;
+    audio.onerror = cleanup;
+
     await audio.play();
+    if (token !== playbackToken) {
+      clearCurrentHtmlAudio();
+      return false;
+    }
     return true;
   } catch {
+    clearCurrentHtmlAudio();
     return false;
   }
 }
 
+export async function playDadVoiceBlob(blob: Blob): Promise<boolean> {
+  stopAllAudio();
+  const token = playbackToken;
+  const url = URL.createObjectURL(blob);
+  return playHtmlAudioSource(url, true, token);
+}
+
+/**
+ * Checks whether `/audio/${audioId}.mp3` actually exists as an audio resource
+ * (guards against Vite / Vercel SPA fallback serving `index.html` with HTTP 200).
+ */
+async function checkLocalMp3Available(audioId: string): Promise<boolean> {
+  if (!audioId || typeof window === 'undefined' || typeof fetch === 'undefined') {
+    return false;
+  }
+  if (mp3AvailabilityCache.has(audioId)) {
+    return mp3AvailabilityCache.get(audioId)!;
+  }
+  try {
+    const url = `/audio/${encodeURIComponent(audioId)}.mp3`;
+    const res = await fetch(url, { method: 'HEAD' });
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    const isValidAudio =
+      res.ok &&
+      !contentType.includes('text/html') &&
+      !contentType.includes('application/json');
+    mp3AvailabilityCache.set(audioId, isValidAudio);
+    return isValidAudio;
+  } catch {
+    mp3AvailabilityCache.set(audioId, false);
+    return false;
+  }
+}
+
+export function clearMp3AvailabilityCache(): void {
+  mp3AvailabilityCache.clear();
+}
+
+/**
+ * Unified 3-Tier Audio Playback:
+ * 1. Dad's voice recording in IndexedDB matching `audioId`
+ * 2. Local MP3 file `/audio/${audioId}.mp3`
+ * 3. Web Speech API `speakArabic(fallbackText)`
+ */
+export async function playAudio(
+  audioId: string,
+  fallbackText: string,
+  enabled: boolean = true
+): Promise<AudioPlaybackTier | 'skipped'> {
+  if (!enabled) return 'skipped';
+
+  stopAllAudio();
+  const token = playbackToken;
+
+  // Tier 1: Dad's recorded voice in IndexedDB
+  if (audioId) {
+    const dadBlob = await getDadVoiceClip(audioId);
+    if (token !== playbackToken) return 'skipped';
+    if (dadBlob) {
+      const url = URL.createObjectURL(dadBlob);
+      const played = await playHtmlAudioSource(url, true, token);
+      if (played) return 'dad_voice';
+      if (token !== playbackToken) return 'skipped';
+    }
+
+    // Tier 2: Pre-generated local MP3
+    const hasMp3 = await checkLocalMp3Available(audioId);
+    if (token !== playbackToken) return 'skipped';
+    if (hasMp3) {
+      const mp3Url = `/audio/${encodeURIComponent(audioId)}.mp3`;
+      const played = await playHtmlAudioSource(mp3Url, false, token);
+      if (played) return 'local_mp3';
+      if (token !== playbackToken) return 'skipped';
+    }
+  }
+
+  // Tier 3: Web Speech API fallback
+  if (token !== playbackToken) return 'skipped';
+  speakArabic(fallbackText, true);
+  return 'web_speech';
+}
+
+const PRAISE_FALLBACK_IDS = ['encourage_1', 'encourage_2', 'encourage_3', 'clip_0', 'clip_1', 'clip_2'];
+
 export async function playDadPraiseOrSpeak(
+  audioId: string,
   fallbackArabicText: string,
   voiceEnabled: boolean
-): Promise<void> {
-  if (!voiceEnabled) return;
-  try {
-    const availability = await getSavedDadClipSlots();
-    const availableSlots = DAD_CLIP_SLOTS.filter((s) => availability[s]);
-    if (availableSlots.length > 0) {
-      const chosen = availableSlots[Math.floor(Math.random() * availableSlots.length)];
-      const blob = await getDadVoiceClip(chosen);
-      if (blob) {
-        const played = await playDadVoiceBlob(blob);
-        if (played) return;
+): Promise<AudioPlaybackTier | 'skipped'> {
+  if (!voiceEnabled) return 'skipped';
+
+  stopAllAudio();
+  const token = playbackToken;
+
+  // First check exact ID in Tier 1 (Dad recording) and Tier 2 (Local MP3)
+  if (audioId) {
+    const exactBlob = await getDadVoiceClip(audioId);
+    if (token !== playbackToken) return 'skipped';
+    if (exactBlob) {
+      const played = await playHtmlAudioSource(URL.createObjectURL(exactBlob), true, token);
+      if (played) return 'dad_voice';
+      if (token !== playbackToken) return 'skipped';
+    }
+
+    // If Dad recorded any general encouragement phrase, let it cheer Osama before MP3/TTS
+    const savedIds = await getSavedDadAudioIds();
+    if (token !== playbackToken) return 'skipped';
+    const availablePraiseIds = PRAISE_FALLBACK_IDS.filter((id) => savedIds.has(id));
+    if (availablePraiseIds.length > 0) {
+      const chosenId = availablePraiseIds[Math.floor(Math.random() * availablePraiseIds.length)];
+      const praiseBlob = await getDadVoiceClip(chosenId);
+      if (token !== playbackToken) return 'skipped';
+      if (praiseBlob) {
+        const played = await playHtmlAudioSource(URL.createObjectURL(praiseBlob), true, token);
+        if (played) return 'dad_voice';
+        if (token !== playbackToken) return 'skipped';
       }
     }
-  } catch {
-    // Fallback to TTS cleanly
+
+    // Tier 2: Check local MP3 for the specific audioId
+    const hasMp3 = await checkLocalMp3Available(audioId);
+    if (token !== playbackToken) return 'skipped';
+    if (hasMp3) {
+      const played = await playHtmlAudioSource(
+        `/audio/${encodeURIComponent(audioId)}.mp3`,
+        false,
+        token
+      );
+      if (played) return 'local_mp3';
+      if (token !== playbackToken) return 'skipped';
+    }
   }
-  speakArabic(fallbackArabicText, voiceEnabled);
+
+  // Tier 3: Web Speech API fallback
+  if (token !== playbackToken) return 'skipped';
+  speakArabic(fallbackArabicText, true);
+  return 'web_speech';
 }

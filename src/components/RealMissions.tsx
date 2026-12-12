@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { CheckCircle2, Lock, Star, Volume2 } from 'lucide-react';
 import { HeroMission } from '../engine/types';
 import { GameItemSVG } from './ShasGraphics';
-import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
+import { playAudio, playDadPraiseOrSpeak, playSound } from '../engine/audio';
 import { ParentGateModal } from './ParentGateModal';
 import { ConfettiBurst } from './ConfettiBurst';
 
@@ -24,7 +24,8 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
   const [celebratedMission, setCelebratedMission] = useState<HeroMission | null>(null);
 
   useEffect(() => {
-    speakArabic(
+    void playAudio(
+      'missions_intro',
       'مهام البطل الحقيقي يا أسامة! أنجز أعمالك الجميلة في البيت ليفتح بابا وماما لك النجوم!',
       voiceEnabled
     );
@@ -36,7 +37,8 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
     setPendingMission(null);
     onCompleteMission(completed.id);
     playSound('fanfare', sfxEnabled);
-    playDadPraiseOrSpeak(
+    void playDadPraiseOrSpeak(
+      'win_mission',
       `بارك الله فيك يا أسامة! أنت بطل حقيقي وأنجزت ${completed.title}!`,
       voiceEnabled
     );
@@ -50,7 +52,8 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
           <button
             type="button"
             onClick={() =>
-              speakArabic(
+              void playAudio(
+                'missions_intro',
                 'مهام البطل الحقيقي خارج الشاشة! أنجزها في البيت ثم اطلب من بابا أو ماما فتح المكافأة!',
                 true
               )
@@ -87,7 +90,13 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
             <div className="flex items-center gap-4 min-w-0">
               <button
                 type="button"
-                onClick={() => speakArabic(mission.voicePrompt, true)}
+                onClick={() =>
+                  void playAudio(
+                    mission.voicePromptAudioId || `mission_${mission.icon}`,
+                    mission.voicePrompt,
+                    true
+                  )
+                }
                 aria-label={`استمع لمهمة ${mission.title}`}
                 className="clay-surface-warm flex h-18 w-18 items-center justify-center p-2 shrink-0 cursor-pointer"
               >
@@ -113,7 +122,11 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  speakArabic(mission.voicePrompt, voiceEnabled);
+                  void playAudio(
+                    mission.voicePromptAudioId || `mission_${mission.icon}`,
+                    mission.voicePrompt,
+                    voiceEnabled
+                  );
                   setPendingMission(mission);
                 }}
                 className="clay-btn flex min-h-[56px] items-center gap-2 bg-amber-400 px-5 py-2.5 text-sm font-black text-stone-950 cursor-pointer shrink-0 whitespace-nowrap"

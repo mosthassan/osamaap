@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eraser, Paintbrush, Sparkles, Trash2, Volume2 } from 'lucide-react';
-import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
+import { playAudio, playDadPraiseOrSpeak, playSound } from '../engine/audio';
 import { GameItemSVG } from './ShasGraphics';
 import { ConfettiBurst } from './ConfettiBurst';
 import { GameItemIcon } from '../engine/types';
@@ -50,7 +50,11 @@ export const CreativeStudio: React.FC<CreativeStudioProps> = ({
   const [celebrationStars, setCelebrationStars] = useState<number | null>(null);
 
   useEffect(() => {
-    speakArabic('ركن الإبداع! ارسم ولوّن وأضف الأختام الجميلة يا أسامة!', voiceEnabled);
+    void playAudio(
+      'creative_intro',
+      'ركن الإبداع! ارسم ولوّن وأضف الأختام الجميلة يا أسامة!',
+      voiceEnabled
+    );
     initWhiteCanvas();
   }, [voiceEnabled]);
 
@@ -216,7 +220,11 @@ export const CreativeStudio: React.FC<CreativeStudioProps> = ({
 
   const handleSaveMasterpiece = () => {
     playSound('fanfare', sfxEnabled);
-    playDadPraiseOrSpeak('لوحة رائعة جداً يا أسامة الفنان! أبدعت!', voiceEnabled);
+    void playDadPraiseOrSpeak(
+      'win_creative',
+      'لوحة رائعة جداً يا أسامة الفنان! أبدعت!',
+      voiceEnabled
+    );
     const reward = 4;
     setCelebrationStars(reward);
     onSaveDrawing(reward);
@@ -230,7 +238,11 @@ export const CreativeStudio: React.FC<CreativeStudioProps> = ({
           <button
             type="button"
             onClick={() =>
-              speakArabic('اختر لوناً وارسم بإصبعك، أو اختر ختماً واضغط على الورقة!', true)
+              void playAudio(
+                'creative_guide',
+                'اختر لوناً وارسم بإصبعك، أو اختر ختماً واضغط على الورقة!',
+                true
+              )
             }
             aria-label="إعادة نطق التعليمات"
             className="clay-btn flex h-14 w-14 items-center justify-center rounded-full bg-purple-600 text-white cursor-pointer shrink-0"
@@ -293,7 +305,7 @@ export const CreativeStudio: React.FC<CreativeStudioProps> = ({
                     onClick={() => {
                       setSelectedColor(c.hex);
                       setTool('brush');
-                      speakArabic(c.name, voiceEnabled);
+                      void playAudio('', c.name, voiceEnabled);
                     }}
                     className={`min-h-[56px] rounded-2xl border-4 transition-transform cursor-pointer ${
                       active ? 'scale-105 border-stone-900 shadow-lg' : 'border-white shadow-sm'
@@ -351,7 +363,7 @@ export const CreativeStudio: React.FC<CreativeStudioProps> = ({
                     onClick={() => {
                       setSelectedStamp(st.id);
                       setTool('stamp');
-                      speakArabic(st.label, voiceEnabled);
+                      void playAudio('', st.label, voiceEnabled);
                     }}
                     className={`clay-tile flex min-h-[64px] items-center justify-center p-2 cursor-pointer ${
                       active ? 'bg-amber-100 border-amber-500 ring-2 ring-amber-300' : ''

@@ -98,9 +98,16 @@ export const PWAInstallButton: React.FC = () => {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
             <div className="clay-card w-full max-w-sm p-6">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="font-display text-lg font-extrabold text-stone-900">
-                  تثبيت كابتن شاص
-                </h3>
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src="/pwa-192x192.png"
+                    alt="البطل أسامة"
+                    className="h-10 w-10 rounded-xl object-cover border border-amber-300 shadow-xs"
+                  />
+                  <h3 className="font-display text-lg font-extrabold text-stone-900">
+                    تثبيت البطل أسامة
+                  </h3>
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowIOSGuide(false)}

@@ -5,7 +5,7 @@ import { createDisappearedRound, createMemoryDeck } from '../engine/games';
 import { DisappearedRound, MemoryCardItem } from '../engine/types';
 import { GameItemSVG } from './ShasGraphics';
 import { OsamaHeroAvatar } from './OsamaHeroAvatar';
-import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
+import { playAudio, playDadPraiseOrSpeak, playSound } from '../engine/audio';
 import { ConfettiBurst } from './ConfettiBurst';
 
 interface MemoryArenaProps {
@@ -52,14 +52,26 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
     setDPhase('memorize');
     setDWrongId(null);
     setCelebrationStars(null);
-    speakArabic('ركّز جيداً في الصور يا أسامة! بعد قليل سيختفي واحد منها!', voiceEnabled);
+    void playAudio(
+      'memory_disappeared_memorize',
+      'ركّز جيداً في الصور يا أسامة! بعد قليل سيختفي واحد منها!',
+      voiceEnabled
+    );
   };
 
   useEffect(() => {
     if (subMode === 'cards') {
-      speakArabic('ملعب الذاكرة! اقلب بطاقتين متشابهتين يا أسامة!', voiceEnabled);
+      void playAudio(
+        'memory_cards_intro',
+        'ملعب الذاكرة! اقلب بطاقتين متشابهتين يا أسامة!',
+        voiceEnabled
+      );
     } else {
-      speakArabic('لعبة ماذا اختفى؟ ركّز في الصور ثم اضغط زر ابدأ الاختبار!', voiceEnabled);
+      void playAudio(
+        'memory_disappeared_intro',
+        'لعبة ماذا اختفى؟ ركّز في الصور ثم اضغط زر ابدأ الاختبار!',
+        voiceEnabled
+      );
     }
   }, [subMode, voiceEnabled]);
 
@@ -84,7 +96,7 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
 
     setHintPairId(null);
     playSound('kick', sfxEnabled);
-    speakArabic(card.label, voiceEnabled);
+    void playAudio('', card.label, voiceEnabled);
 
     const nextFlipped = [...flippedIndices, index];
     setFlippedIndices(nextFlipped);
@@ -108,7 +120,11 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
           if (updated.every((c) => c.matched)) {
             const reward = 4 + level;
             playSound('fanfare', sfxEnabled);
-            playDadPraiseOrSpeak('أحسنت يا أسامة! ذاكرتك قوية مثل الصقر!', voiceEnabled);
+            void playDadPraiseOrSpeak(
+              'win_memory',
+              'أحسنت يا أسامة! ذاكرتك قوية مثل الصقر!',
+              voiceEnabled
+            );
             setCelebrationStars(reward);
             onCompleteRound(reward, true);
           }
@@ -126,20 +142,28 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
   const handleHideOne = () => {
     playSound('whistle', sfxEnabled);
     setDPhase('guess');
-    speakArabic('توقّف! ماذا اختفى من الصور يا أسامة؟', voiceEnabled);
+    void playAudio(
+      'memory_disappeared_guess',
+      'توقّف! ماذا اختفى من الصور يا أسامة؟',
+      voiceEnabled
+    );
   };
 
   const handleDisappearedGuess = (choice: DisappearedRound['choices'][number]) => {
     if (choice.isCorrect) {
       playSound('fanfare', sfxEnabled);
-      playDadPraiseOrSpeak(`رائع يا أسامة! لقد اختفى ${choice.label}!`, voiceEnabled);
+      void playDadPraiseOrSpeak(
+        'win_memory',
+        `رائع يا أسامة! لقد اختفى ${choice.label}!`,
+        voiceEnabled
+      );
       const reward = 4 + level;
       setCelebrationStars(reward);
       onCompleteRound(reward, true);
     } else {
       setDWrongId(choice.id);
       playSound('error', sfxEnabled);
-      speakArabic(`لا، هذه ${choice.label}. حاول تذكّر الصورة التي اختفت!`, voiceEnabled);
+      void playAudio('', `لا، هذه ${choice.label}. حاول تذكّر الصورة التي اختفت!`, voiceEnabled);
       onCompleteRound(0, false);
     }
   };
@@ -154,16 +178,23 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
           <OsamaHeroAvatar mode="footballer" className="w-16 h-16 sm:w-20 sm:h-20 shrink-0" />
           <button
             type="button"
-            onClick={() =>
-              speakArabic(
-                subMode === 'cards'
-                  ? 'اقلب بطاقتين متشابهتين لتفوز بالنجوم!'
-                  : dPhase === 'memorize'
-                    ? 'احفظ الصور جيداً ثم اضغط إخفاء صورة!'
-                    : 'ماذا اختفى من الصور؟ اضغط على الصورة الصحيحة!',
-                true
-              )
-            }
+            onClick={() => {
+              if (subMode === 'cards') {
+                void playAudio('memory_cards_intro', 'اقلب بطاقتين متشابهتين لتفوز بالنجوم!', true);
+              } else if (dPhase === 'memorize') {
+                void playAudio(
+                  'memory_disappeared_memorize',
+                  'احفظ الصور جيداً ثم اضغط إخفاء صورة!',
+                  true
+                );
+              } else {
+                void playAudio(
+                  'memory_disappeared_guess',
+                  'ماذا اختفى من الصور؟ اضغط على الصورة الصحيحة!',
+                  true
+                );
+              }
+            }}
             aria-label="إعادة نطق التعليمات"
             className="clay-btn flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white cursor-pointer shrink-0"
           >
@@ -306,7 +337,7 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => speakArabic(item.label, true)}
+                    onClick={() => void playAudio('', item.label, true)}
                     aria-label={item.label}
                     className="clay-tile flex h-24 w-24 flex-col items-center justify-center gap-1 p-3 cursor-pointer"
                   >

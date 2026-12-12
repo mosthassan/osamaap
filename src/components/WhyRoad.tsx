@@ -5,7 +5,7 @@ import { EXPLORE_CARDS } from '../engine/games';
 import { ExploreCard, ExploreOption } from '../engine/types';
 import { GameItemSVG } from './ShasGraphics';
 import { OsamaHeroAvatar } from './OsamaHeroAvatar';
-import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
+import { playAudio, playDadPraiseOrSpeak, playSound } from '../engine/audio';
 import { ConfettiBurst } from './ConfettiBurst';
 
 interface WhyRoadProps {
@@ -145,27 +145,35 @@ export const WhyRoad: React.FC<WhyRoadProps> = ({
   // Auto-narrate immediately upon entering or switching card
   useEffect(() => {
     setDiagramActive(true);
-    speakArabic(`${card.title}. ${card.explanationAudio}`, voiceEnabled);
-  }, [card.id, card.title, card.explanationAudio, voiceEnabled]);
+    void playAudio(
+      card.explanationAudioId,
+      `${card.title}. ${card.explanationAudio}`,
+      voiceEnabled
+    );
+  }, [card.id, card.title, card.explanationAudio, card.explanationAudioId, voiceEnabled]);
 
   const handleTriggerLesson = () => {
     setDiagramActive(true);
     playSound('chime', sfxEnabled);
-    speakArabic(`${card.title}. ${card.explanationAudio}`, true);
+    void playAudio(card.explanationAudioId, `${card.title}. ${card.explanationAudio}`, true);
   };
 
   const handleQuizOption = (opt: ExploreOption) => {
     if (opt.isCorrect) {
       setWrongQuizId(null);
       playSound('fanfare', sfxEnabled);
-      playDadPraiseOrSpeak(`ممتاز يا أسامة! إجابة صحيحة: ${opt.label}!`, voiceEnabled);
+      void playDadPraiseOrSpeak(
+        'encourage_1',
+        `ممتاز يا أسامة! إجابة صحيحة: ${opt.label}!`,
+        voiceEnabled
+      );
       const earned = isAlreadyLearned ? 2 : 5;
       setCelebrationStars(earned);
       onCompleteCard(card.id, earned);
     } else {
       setWrongQuizId(opt.id);
       playSound('error', sfxEnabled);
-      speakArabic(`هذه صورة ${opt.label}. حاول مرة أخرى يا بطل!`, voiceEnabled);
+      void playAudio('', `هذه صورة ${opt.label}. حاول مرة أخرى يا بطل!`, voiceEnabled);
     }
   };
 
@@ -262,7 +270,7 @@ export const WhyRoad: React.FC<WhyRoadProps> = ({
             </h4>
             <button
               type="button"
-              onClick={() => speakArabic(card.quizAudio, true)}
+              onClick={() => void playAudio(card.quizAudioId, card.quizAudio, true)}
               aria-label="اسمع السؤال"
               className="clay-btn flex min-h-[56px] min-w-[56px] items-center justify-center rounded-full bg-sky-500 text-white cursor-pointer shrink-0"
             >

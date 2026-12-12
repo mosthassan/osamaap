@@ -25,10 +25,10 @@ import {
 import { loadAppState, saveAppState } from './engine/storage';
 import { AppState, AppView, GameItemIcon, ShasMood } from './engine/types';
 import {
+  playAudio,
   playDadPraiseOrSpeak,
   playSound,
-  speakArabic,
-  stopSpeech,
+  stopAllAudio,
   unlockMobileAudio,
 } from './engine/audio';
 import { GameItemSVG } from './components/ShasGraphics';
@@ -46,17 +46,18 @@ import { SleepModeOverlay } from './components/SleepModeOverlay';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallBanner';
 
 const COMPANION_PHRASES = [
-  'أهلاً يا أسامة البطل! هيا نلعب ونتعلم في جزيرة المغامرات!',
-  'سيارتك جاهزة يا أسامة! أي ركن سنستكشف الآن؟',
-  'أنت ذكي ومبدع يا أسامة! اجمع النجوم لتفتح الكنوز!',
-  'هل جربت الرسم في ركن الإبداع أو تحدي الذاكرة؟',
-  'الأبطال يحبون العلم والأخلاق الجميلة ومساعدة بابا وماما!',
+  { id: 'welcome_main', text: 'أهلاً يا أسامة البطل! هيا نلعب ونتعلم في جزيرة المغامرات!' },
+  { id: 'welcome_ready', text: 'سيارتك جاهزة يا أسامة! أي ركن سنستكشف الآن؟' },
+  { id: 'welcome_smart', text: 'أنت ذكي ومبدع يا أسامة! اجمع النجوم لتفتح الكنوز!' },
+  { id: 'welcome_creative', text: 'هل جربت الرسم في ركن الإبداع أو تحدي الذاكرة؟' },
+  { id: 'welcome_manners', text: 'الأبطال يحبون العلم والأخلاق الجميلة ومساعدة بابا وماما!' },
 ];
 
 interface PillarCardDef {
   id: AppView;
   title: string;
   subtitle: string;
+  voiceIntroAudioId: string;
   voiceIntro: string;
   icon: GameItemIcon;
   ctaLabel: string;
@@ -70,7 +71,7 @@ export default function App() {
   const [view, setView] = useState<AppView>('home');
   const [companionMood, setCompanionMood] = useState<ShasMood>('happy');
   const [headlightsOn, setHeadlightsOn] = useState(false);
-  const [bubbleText, setBubbleText] = useState<string>(COMPANION_PHRASES[0]);
+  const [bubbleText, setBubbleText] = useState<string>(COMPANION_PHRASES[0].text);
   const [phraseIdx, setPhraseIdx] = useState(0);
 
   // Parent Gate & Settings modals
@@ -113,13 +114,13 @@ export default function App() {
 
   const handleTapCompanion = () => {
     const nextIdx = (phraseIdx + 1) % COMPANION_PHRASES.length;
-    const line = COMPANION_PHRASES[nextIdx];
+    const phrase = COMPANION_PHRASES[nextIdx];
     setPhraseIdx(nextIdx);
-    setBubbleText(line);
+    setBubbleText(phrase.text);
     setCompanionMood('excited');
     setHeadlightsOn(true);
     playSound('engine', appState.settings.sfxEnabled);
-    speakArabic(line, appState.settings.voiceEnabled);
+    void playAudio(phrase.id, phrase.text, appState.settings.voiceEnabled);
 
     window.setTimeout(() => {
       setCompanionMood('happy');
@@ -132,7 +133,11 @@ export default function App() {
     window.setTimeout(() => playSound('kick', appState.settings.sfxEnabled), 350);
     setCompanionMood('cheering');
     setBubbleText('صفارة البداية! أحسنت يا أسامة البطل!');
-    playDadPraiseOrSpeak('صفارة البداية! أنت بطل رائع يا أسامة!', appState.settings.voiceEnabled);
+    void playDadPraiseOrSpeak(
+      'win_whistle',
+      'صفارة البداية! أنت بطل رائع يا أسامة!',
+      appState.settings.voiceEnabled
+    );
     window.setTimeout(() => setCompanionMood('happy'), 1400);
   };
 
@@ -241,7 +246,7 @@ export default function App() {
   const toggleVoiceQuick = () => {
     setAppState((prev) => {
       const nextVoice = !prev.settings.voiceEnabled;
-      if (!nextVoice) stopSpeech();
+      if (!nextVoice) stopAllAudio();
       return {
         ...prev,
         settings: { ...prev.settings, voiceEnabled: nextVoice },
@@ -265,6 +270,7 @@ export default function App() {
   );
 
   const navigateTo = (target: AppView) => {
+    stopAllAudio();
     setView(target);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -274,6 +280,7 @@ export default function App() {
       id: 'explore',
       title: 'عالم الاستكشاف',
       subtitle: `${appState.completedExploreIds.length} / ١٢ اكتشاف`,
+      voiceIntroAudioId: 'pillar_explore',
       voiceIntro: 'عالم الاستكشاف! تعرّف على الحيوانات والفضاء والحواس والفواكه والمهن بالصوت والصورة!',
       icon: 'compass',
       ctaLabel: 'استكشف الآن',
@@ -285,6 +292,7 @@ export default function App() {
       id: 'genius',
       title: 'العبقري الصغير',
       subtitle: `مستوى ${appState.progress.genius.level}`,
+      voiceIntroAudioId: 'pillar_genius',
       voiceIntro: 'العبقري الصغير! تحديات العد من واحد لعشرة والمقارنات والأنماط الذكية!',
       icon: 'rocket',
       ctaLabel: 'ابدأ التحدي',
@@ -296,6 +304,7 @@ export default function App() {
       id: 'memory',
       title: 'ملعب الذاكرة',
       subtitle: `مستوى ${appState.progress.memory.level}`,
+      voiceIntroAudioId: 'pillar_memory',
       voiceIntro: 'ملعب الذاكرة والتركيز! طابق الصور المتشابهة واكتشف ماذا اختفى!',
       icon: 'football',
       ctaLabel: 'العب الآن',
@@ -307,6 +316,7 @@ export default function App() {
       id: 'heart',
       title: 'القلب الذكي',
       subtitle: `${appState.completedHeartIds.length} / ١٠ مواقف`,
+      voiceIntroAudioId: 'pillar_heart',
       voiceIntro: 'القلب الذكي! نتعلم المشاعر الجميلة والآداب الطيبة مع الأصدقاء وبابا وماما!',
       icon: 'helpFriend',
       ctaLabel: 'تعلّم الآداب',
@@ -318,6 +328,7 @@ export default function App() {
       id: 'creative',
       title: 'ركن الإبداع',
       subtitle: `${appState.creativeDrawingsCount} لوحة فنية`,
+      voiceIntroAudioId: 'pillar_creative',
       voiceIntro: 'ركن الإبداع والتلوين! ارسم بألوانك الجميلة وأختامك الممتعة واربح نجوماً!',
       icon: 'palette',
       ctaLabel: 'ارسم ولون',
@@ -329,6 +340,7 @@ export default function App() {
       id: 'missions',
       title: 'مهام البطل',
       subtitle: `${appState.missions.filter((m) => m.completedToday).length} / ${appState.missions.length} اليوم`,
+      voiceIntroAudioId: 'pillar_missions',
       voiceIntro: 'مهام البطل الحقيقي في البيت! رتّب ألعابك واغسل أسنانك وساعد بابا وماما!',
       icon: 'trophy',
       ctaLabel: 'شاهد المهام',
@@ -358,9 +370,14 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigateTo('home')}
-              className="font-display text-base sm:text-xl font-black tracking-tight text-stone-900 whitespace-nowrap cursor-pointer"
+              className="flex items-center gap-2 font-display text-base sm:text-xl font-black tracking-tight text-stone-900 whitespace-nowrap cursor-pointer"
             >
-              جزيرة أسامة
+              <img
+                src="/pwa-192x192.png"
+                alt=""
+                className="h-8 w-8 rounded-full object-cover border-2 border-amber-400 shadow-xs shrink-0"
+              />
+              <span>البطل أسامة</span>
             </button>
           </div>
 
@@ -439,30 +456,48 @@ export default function App() {
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-5 sm:pt-7">
         {view === 'home' && (
           <div className="space-y-7">
-            {/* Focal Hero: Osama's Reward Vehicle Companion */}
+            {/* Focal Hero: Osama Standing & Reward Vehicle Companion */}
             <section
-              aria-label="جزيرة أسامة ومركبة الأبطال"
+              aria-label="البطل أسامة ومركبة الأبطال"
               className="clay-card overflow-hidden bg-gradient-to-br from-sky-50/90 via-[#FFFDF9] to-amber-50/85 p-5 sm:p-8"
             >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                {/* Interactive Reward Vehicle with Osama Inside */}
+                {/* Standing Photo + Interactive Reward Vehicle */}
                 <div className="lg:col-span-6 flex flex-col items-center">
-                  <button
-                    type="button"
-                    onClick={handleTapCompanion}
-                    aria-label="المس البطل أسامة للتفاعل"
-                    className="group relative flex h-[232px] w-full max-w-[350px] items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 rounded-3xl p-2 transition-transform hover:scale-[1.02] active:scale-[0.98]"
-                  >
-                    <OsamaHeroAvatar
-                      mode={companionMood === 'cheering' ? 'celebrate' : 'driver'}
-                      companion={appState.companion}
-                      mood={companionMood}
-                      headlightsOn={headlightsOn}
-                      className={companionMood === 'cheering' ? 'h-full w-auto mx-auto' : 'w-full h-auto max-h-full'}
-                    />
-                  </button>
-                  <span className="mt-1 text-xs font-extrabold text-stone-500">
-                    اضغط على أسامة والسيارة لتشغيل المحرك وسماع التشجيع!
+                  <div className="flex w-full max-w-[520px] items-center justify-center gap-3 sm:gap-5">
+                    <button
+                      type="button"
+                      onClick={handleWhistleCheer}
+                      aria-label="صورة البطل أسامة - اضغط للتشجيع"
+                      className="group relative w-[134px] sm:w-[178px] aspect-[5/6] shrink-0 overflow-hidden rounded-[26px] border-4 border-amber-300 bg-amber-100 shadow-lg cursor-pointer transition-transform hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-amber-500"
+                    >
+                      <img
+                        src="/assets/osama-hero-standing.jpg"
+                        alt="البطل أسامة"
+                        className="h-full w-full object-cover object-top"
+                      />
+                      <span className="absolute inset-x-2 bottom-2 rounded-xl bg-amber-400/95 px-2 py-1 text-center font-display text-xs sm:text-sm font-black text-stone-950 shadow-sm">
+                        البطل أسامة
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleTapCompanion}
+                      aria-label="المس سيارة البطل أسامة للتفاعل"
+                      className="group relative flex h-[170px] sm:h-[224px] flex-1 min-w-0 items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 rounded-3xl p-1 sm:p-2 transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                    >
+                      <OsamaHeroAvatar
+                        mode={companionMood === 'cheering' ? 'celebrate' : 'driver'}
+                        companion={appState.companion}
+                        mood={companionMood}
+                        headlightsOn={headlightsOn}
+                        className={companionMood === 'cheering' ? 'h-full w-auto mx-auto' : 'w-full h-auto max-h-full'}
+                      />
+                    </button>
+                  </div>
+                  <span className="mt-2 text-center text-xs font-extrabold text-stone-500">
+                    اضغط على البطل أسامة أو سيارته لتشغيل المحرك وسماع التشجيع!
                   </span>
                 </div>
 
@@ -480,7 +515,10 @@ export default function App() {
                       </p>
                       <button
                         type="button"
-                        onClick={() => speakArabic(bubbleText, true)}
+                        onClick={() => {
+                          const currentPhrase = COMPANION_PHRASES[phraseIdx];
+                          void playAudio(currentPhrase.id, currentPhrase.text, true);
+                        }}
                         aria-label="استمع للرسالة الترحيبية"
                         className="clay-btn flex min-h-[56px] min-w-[56px] items-center justify-center rounded-full bg-amber-400 text-stone-950 shrink-0 cursor-pointer"
                       >
@@ -544,7 +582,8 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() =>
-                      speakArabic(
+                      void playAudio(
+                        'intro_map',
                         'مرحباً يا أسامة! اختر ركناً من خريطة المغامرات: عالم الاستكشاف، العبقري الصغير، ملعب الذاكرة، القلب الذكي، ركن الإبداع، أو مهام البطل!',
                         true
                       )
@@ -574,7 +613,7 @@ export default function App() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => speakArabic(pillar.voiceIntro, true)}
+                        onClick={() => void playAudio(pillar.voiceIntroAudioId, pillar.voiceIntro, true)}
                         aria-label={`استمع لوصف ${pillar.title}`}
                         className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-full bg-white text-amber-700 shadow-sm hover:bg-amber-50 cursor-pointer"
                       >
@@ -680,7 +719,7 @@ export default function App() {
       >
         <div className="grid h-full grid-cols-6 items-center">
           {[
-            { id: 'home', label: 'الجزيرة', Icon: Home },
+            { id: 'home', label: 'الرئيسية', Icon: Home },
             { id: 'explore', label: 'استكشف', Icon: Compass },
             { id: 'genius', label: 'العبقري', Icon: Sparkles },
             { id: 'memory', label: 'الذاكرة', Icon: Brain },

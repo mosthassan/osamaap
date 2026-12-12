@@ -47,6 +47,7 @@ export interface HeroMission {
   id: string;
   title: string;
   voicePrompt: string;
+  voicePromptAudioId?: string;
   icon: 'toys' | 'water' | 'parents' | 'teeth' | 'thanks';
   stars: number;
   completedToday: boolean;
@@ -171,6 +172,7 @@ export interface GeniusOption {
 export interface GeniusPuzzle {
   id: string;
   mode: GeniusMode;
+  promptAudioId: string;
   promptAudio: string;
   promptTitle: string;
   countItems?: { icon: GameItemIcon; count: number };
@@ -199,6 +201,7 @@ export interface ExploreCard {
   topic: ExploreTopic;
   topicLabel: string;
   title: string;
+  explanationAudioId: string;
   explanationAudio: string;
   diagramType:
     | 'savanna'
@@ -213,6 +216,7 @@ export interface ExploreCard {
     | 'banana_tree'
     | 'clinic'
     | 'fire_station';
+  quizAudioId: string;
   quizAudio: string;
   quizQuestion: string;
   quizOptions: ExploreOption[];
@@ -223,6 +227,7 @@ export interface SmartHeartOption {
   label: string;
   icon: GameItemIcon;
   isCorrect: boolean;
+  feedbackAudioId?: string;
   feedbackAudio: string;
 }
 
@@ -230,9 +235,16 @@ export interface SmartHeartScenario {
   id: string;
   category: 'emotions' | 'manners';
   title: string;
+  promptAudioId: string;
   promptAudio: string;
   sceneIcon: GameItemIcon;
   options: SmartHeartOption[];
+}
+
+export interface AudioManifestItem {
+  id: string;
+  category: string;
+  text: string;
 }
 
 export interface ParentGateChallenge {

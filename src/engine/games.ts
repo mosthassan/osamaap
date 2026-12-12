@@ -144,6 +144,7 @@ const COUNTING_THEMES: { icon: GameItemIcon; singular: string; plural: string }[
 const COMPARE_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   {
     mode: 'compare',
+    promptAudioId: 'genius_cmp_1',
     promptTitle: 'أيهما أكبر حجماً؟',
     promptAudio: 'انظر يا أسامة! أيهما أكبر حجماً: الفيل أم النحلة؟',
     options: [
@@ -154,6 +155,7 @@ const COMPARE_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   },
   {
     mode: 'compare',
+    promptAudioId: 'genius_cmp_2',
     promptTitle: 'أيهما أطول رقبة؟',
     promptAudio: 'أيهما أطول يا أسامة: الزرافة أم القطة؟',
     options: [
@@ -164,6 +166,7 @@ const COMPARE_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   },
   {
     mode: 'compare',
+    promptAudioId: 'genius_cmp_3',
     promptTitle: 'أيهما أسرع في السباق؟',
     promptAudio: 'فكّر يا عبقري! أيهما أسرع: الصاروخ أم السلحفاة؟',
     options: [
@@ -174,6 +177,7 @@ const COMPARE_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   },
   {
     mode: 'compare',
+    promptAudioId: 'genius_cmp_4',
     promptTitle: 'أيهما أصغر حجماً؟',
     promptAudio: 'انتبه للسؤال! أيهما أصغر حجماً: القمر أم التفاحة؟',
     options: [
@@ -184,6 +188,7 @@ const COMPARE_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   },
   {
     mode: 'compare',
+    promptAudioId: 'genius_cmp_5',
     promptTitle: 'أيهما أكثر عدداً؟',
     promptAudio: 'عدّ جيداً! أيهما أكثر عدداً: خمس نجوم أم نجمتان؟',
     options: [
@@ -197,6 +202,7 @@ const COMPARE_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
 const LOGIC_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   {
     mode: 'logic',
+    promptAudioId: 'genius_logic_1',
     promptTitle: 'أكمل النمط!',
     promptAudio: 'انظر يا أسامة! تفاحة، موزة، تفاحة، موزة... ماذا يأتي بعدها؟',
     sequenceIcons: ['apple', 'banana', 'apple', 'banana', 'mystery'],
@@ -209,6 +215,7 @@ const LOGIC_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   },
   {
     mode: 'logic',
+    promptAudioId: 'genius_logic_2',
     promptTitle: 'اكتشف المختلف!',
     promptAudio: 'ثلاثة من الفواكه اللذيذة وواحد حيوان! أين المختلف؟',
     options: [
@@ -221,6 +228,7 @@ const LOGIC_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   },
   {
     mode: 'logic',
+    promptAudioId: 'genius_logic_3',
     promptTitle: 'أكمل سلسلة الفضاء!',
     promptAudio: 'شمس، قمر، شمس، قمر... ما الذي ينقص النهاية؟',
     sequenceIcons: ['sun', 'moon', 'sun', 'moon', 'mystery'],
@@ -233,6 +241,7 @@ const LOGIC_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   },
   {
     mode: 'logic',
+    promptAudioId: 'genius_logic_4',
     promptTitle: 'من يعيش في السماء والفضاء؟',
     promptAudio: 'انتبه يا ذكي! ثلاثة حيوانات وشيء واحد يطير إلى الفضاء!',
     options: [
@@ -245,6 +254,7 @@ const LOGIC_PUZZLES: Omit<GeniusPuzzle, 'id'>[] = [
   },
   {
     mode: 'logic',
+    promptAudioId: 'genius_logic_5',
     promptTitle: 'أكمل نمط الأشكال!',
     promptAudio: 'نجمة، نجمة، قلب، نجمة، نجمة... ماذا يأتي بعد ذلك؟',
     sequenceIcons: ['starShape', 'starShape', 'heartShape', 'starShape', 'starShape', 'mystery'],
@@ -281,6 +291,7 @@ export function generateGeniusPuzzle(
     return {
       id: `counting-${level}-${index}-${targetCount}`,
       mode: 'counting',
+      promptAudioId: `genius_count_${theme.icon}`,
       promptTitle: 'عدّ الأشكال واختر الرقم الصحيح!',
       promptAudio: `كم عدد ال${theme.plural} في الصورة يا أسامة؟ عدّها واختر الرقم!`,
       countItems: { icon: theme.icon, count: targetCount },
@@ -313,8 +324,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'animals',
     topicLabel: 'الحيوانات',
     title: 'الأسد ملك الغابة',
+    explanationAudioId: 'explore_lion_info',
     explanationAudio: 'الأسد حيوان قوي وشجاع، يعيش في السافانا الخضراء وله لبدة جميلة تحمي رقبته!',
     diagramType: 'savanna',
+    quizAudioId: 'explore_lion_q',
     quizAudio: 'أين يعيش الأسد يا أسامة؟',
     quizQuestion: 'أين يعيش الأسد؟',
     quizOptions: [
@@ -328,8 +341,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'animals',
     topicLabel: 'الحيوانات',
     title: 'الجمل سفينة الصحراء',
+    explanationAudioId: 'explore_camel_info',
     explanationAudio: 'الجمل صبور جداً ويعيش في الصحراء الحارة، ويخزن الطاقة في سنامه ليسير مسافات طويلة!',
     diagramType: 'desert',
+    quizAudioId: 'explore_camel_q',
     quizAudio: 'من هو الحيوان الذي يعيش في الصحراء؟',
     quizQuestion: 'من يعيش في الصحراء؟',
     quizOptions: [
@@ -343,8 +358,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'space',
     topicLabel: 'الفضاء',
     title: 'الشمس المضيئة',
+    explanationAudioId: 'explore_sun_info',
     explanationAudio: 'الشمس نجم كبير ومضيء في الفضاء! تعطينا الضوء والدفء في النهار وتدور حولها الكواكب!',
     diagramType: 'sun_system',
+    quizAudioId: 'explore_sun_q',
     quizAudio: 'ما الذي يعطينا الضوء والدفء في النهار؟',
     quizQuestion: 'ماذا يعطينا الضوء في النهار؟',
     quizOptions: [
@@ -358,8 +375,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'space',
     topicLabel: 'الفضاء',
     title: 'القمر في الليل',
+    explanationAudioId: 'explore_moon_info',
     explanationAudio: 'القمر يدور حول كوكب الأرض، ونراه يضيء في السماء الجميلة ليلاً بين النجوم!',
     diagramType: 'moon_night',
+    quizAudioId: 'explore_moon_q',
     quizAudio: 'متى نرى القمر والنجوم تلمع في السماء؟',
     quizQuestion: 'ما الذي يضيء السماء ليلاً؟',
     quizOptions: [
@@ -373,8 +392,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'body',
     topicLabel: 'جسمي وحواسي',
     title: 'حاسة البصر والعين',
+    explanationAudioId: 'explore_eye_info',
     explanationAudio: 'أعطانا الله عينين جميلتين لنرى بهما الألوان والطيور، ونحافظ عليهما بالراحة والبعد عن الشاشات طويلاً!',
     diagramType: 'sense_eye',
+    quizAudioId: 'explore_eye_q',
     quizAudio: 'بأي عضو نرى الألوان الجميلة يا أسامة؟',
     quizQuestion: 'بماذا نرى الألوان؟',
     quizOptions: [
@@ -388,8 +409,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'body',
     topicLabel: 'جسمي وحواسي',
     title: 'حاسة السمع والأذن',
+    explanationAudioId: 'explore_ear_info',
     explanationAudio: 'نسمع بأذنينا صوت ماما وبابا، وزقزقة العصافير، وصفارة الحكم في الملعب!',
     diagramType: 'sense_ear',
+    quizAudioId: 'explore_ear_q',
     quizAudio: 'بأي عضو نسمع صوت بابا وماما؟',
     quizQuestion: 'بماذا نسمع الأصوات؟',
     quizOptions: [
@@ -403,8 +426,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'weather',
     topicLabel: 'الفصول والطقس',
     title: 'كيف ينزل المطر؟',
+    explanationAudioId: 'explore_rain_info',
     explanationAudio: 'ترتفع قطرات الماء إلى السماء وتصنع غيوماً، وعندما تمتلئ الغيوم ينزل المطر ليسقي الأشجار والأزهار!',
     diagramType: 'rain_cycle',
+    quizAudioId: 'explore_rain_q',
     quizAudio: 'من أين ينزل المطر ليسقي الأشجار؟',
     quizQuestion: 'من أين ينزل المطر؟',
     quizOptions: [
@@ -418,8 +443,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'weather',
     topicLabel: 'الفصول والطقس',
     title: 'فصل الصيف الدافئ',
+    explanationAudioId: 'explore_summer_info',
     explanationAudio: 'في فصل الصيف تكون الشمس مشرقة والجو دافئاً، ونشرب الكثير من الماء ونرتدي ملابس خفيفة!',
     diagramType: 'summer_sun',
+    quizAudioId: 'explore_summer_q',
     quizAudio: 'ماذا نشرب كثيراً في فصل الصيف الدافئ؟',
     quizQuestion: 'ماذا نشرب في الصيف؟',
     quizOptions: [
@@ -433,8 +460,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'fruits',
     topicLabel: 'الفواكه الصحية',
     title: 'التفاح اللذيذ',
+    explanationAudioId: 'explore_apple_info',
     explanationAudio: 'التفاح فاكهة لذيذة ومقرمشة تنمو على الأشجار، وتجعل جسم أسامة وأسنانه قوية!',
     diagramType: 'orchard_apple',
+    quizAudioId: 'explore_apple_q',
     quizAudio: 'أي صورة هي فاكهة التفاح الصحية؟',
     quizQuestion: 'اختر فاكهة التفاح',
     quizOptions: [
@@ -448,8 +477,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'fruits',
     topicLabel: 'الفواكه الصحية',
     title: 'الموز يمنحنا الطاقة',
+    explanationAudioId: 'explore_banana_info',
     explanationAudio: 'الموز الأصفر غني بالطاقة والفيتامينات، يأكله الأبطال قبل اللعب والجري في الملعب!',
     diagramType: 'banana_tree',
+    quizAudioId: 'explore_banana_q',
     quizAudio: 'أي فاكهة صفراء تمنحنا الطاقة؟',
     quizQuestion: 'اختر الموز الأصفر',
     quizOptions: [
@@ -463,8 +494,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'jobs',
     topicLabel: 'المهن البطولية',
     title: 'الطبيب الماهر',
+    explanationAudioId: 'explore_doctor_info',
     explanationAudio: 'الطبيب يساعد المرضى ويفحص قلوبنا بالسماعة لكي نشفى ونعود بصحة وسعادة!',
     diagramType: 'clinic',
+    quizAudioId: 'explore_doctor_q',
     quizAudio: 'من يساعدنا عندما نمرض لنصبح بصحة جيدة؟',
     quizQuestion: 'من يساعد المرضى؟',
     quizOptions: [
@@ -478,8 +511,10 @@ export const EXPLORE_CARDS: ExploreCard[] = [
     topic: 'jobs',
     topicLabel: 'المهن البطولية',
     title: 'رجل الإطفاء الشجاع',
+    explanationAudioId: 'explore_firefighter_info',
     explanationAudio: 'رجل الإطفاء الشجاع يركب سيارة الإطفاء الحمراء ويستخدم الماء لإطفاء الحرائق وإنقاذ الناس!',
     diagramType: 'fire_station',
+    quizAudioId: 'explore_firefighter_q',
     quizAudio: 'من يطفئ الحرائق وينقذ الناس بشجاعة؟',
     quizQuestion: 'من البطل الشجاع؟',
     quizOptions: [
@@ -499,10 +534,11 @@ export const SMART_HEART_SCENARIOS: SmartHeartScenario[] = [
     id: 'sh-happy',
     category: 'emotions',
     title: 'أين الوجه السعيد؟',
+    promptAudioId: 'heart_happy_q',
     promptAudio: 'يا أسامة، عندما تفرح بهدية جميلة كيف يكون وجهك؟ اختر الوجه السعيد!',
     sceneIcon: 'starShape',
     options: [
-      { id: 'o1', label: 'سعيد ومبتسم', icon: 'happyFace', isCorrect: true, feedbackAudio: 'أحسنت! الابتسامة الجميلة تنشر السعادة!' },
+      { id: 'o1', label: 'سعيد ومبتسم', icon: 'happyFace', isCorrect: true, feedbackAudioId: 'heart_happy_ok', feedbackAudio: 'أحسنت! الابتسامة الجميلة تنشر السعادة!' },
       { id: 'o2', label: 'حزين', icon: 'sadFace', isCorrect: false, feedbackAudio: 'هذا وجه حزين، ابحث عن الوجه المبتسم!' },
       { id: 'o3', label: 'غاضب', icon: 'angryFace', isCorrect: false, feedbackAudio: 'هذا وجه غاضب، أين الابتسامة؟' },
     ],
@@ -511,11 +547,12 @@ export const SMART_HEART_SCENARIOS: SmartHeartScenario[] = [
     id: 'sh-sad',
     category: 'emotions',
     title: 'تعرّف على الحزن',
+    promptAudioId: 'heart_sad_q',
     promptAudio: 'صديقك ضاعت لعبته وهو يشعر بالحزن. أي وجه يدل على الحزن؟',
     sceneIcon: 'toys',
     options: [
       { id: 'o1', label: 'فرحان', icon: 'happyFace', isCorrect: false, feedbackAudio: 'هذا سعيد، نحن نبحث عن الوجه الحزين!' },
-      { id: 'o2', label: 'حزين', icon: 'sadFace', isCorrect: true, feedbackAudio: 'صحيح! وعندما نرى صديقاً حزيناً نواسه ونخفف عنه.' },
+      { id: 'o2', label: 'حزين', icon: 'sadFace', isCorrect: true, feedbackAudioId: 'heart_sad_ok', feedbackAudio: 'صحيح! وعندما نرى صديقاً حزيناً نواسه ونخفف عنه.' },
       { id: 'o3', label: 'غاضب', icon: 'angryFace', isCorrect: false, feedbackAudio: 'هذا غاضب، انظر للوجه ذي الدمعة!' },
     ],
   },
@@ -523,10 +560,11 @@ export const SMART_HEART_SCENARIOS: SmartHeartScenario[] = [
     id: 'sh-angry',
     category: 'emotions',
     title: 'ماذا نفعل عند الغضب؟',
+    promptAudioId: 'heart_angry_q',
     promptAudio: 'إذا شعرت بالغضب الشديد، ما التصرف الذكي الذي يهدّئ قلبك؟',
     sceneIcon: 'angryFace',
     options: [
-      { id: 'o1', label: 'نشرب ماءً ونهدأ', icon: 'water', isCorrect: true, feedbackAudio: 'رائع يا أسامة! التنفس العميق وشرب الماء يذهب الغضب!' },
+      { id: 'o1', label: 'نشرب ماءً ونهدأ', icon: 'water', isCorrect: true, feedbackAudioId: 'heart_angry_ok', feedbackAudio: 'رائع يا أسامة! التنفس العميق وشرب الماء يذهب الغضب!' },
       { id: 'o2', label: 'نكسر الألعاب', icon: 'toys', isCorrect: false, feedbackAudio: 'تكسير الألعاب يفسدها، البطل يهدأ ويشرب ماءً!' },
     ],
   },
@@ -534,10 +572,11 @@ export const SMART_HEART_SCENARIOS: SmartHeartScenario[] = [
     id: 'sh-fall',
     category: 'manners',
     title: 'صديقك سقط في الملعب!',
+    promptAudioId: 'heart_fall_q',
     promptAudio: 'أوه! سقط صديقك أثناء الجري بالكرة وتألم! ماذا تفعل يا أسامة؟',
     sceneIcon: 'football',
     options: [
-      { id: 'o1', label: 'أساعده ليقف', icon: 'helpFriend', isCorrect: true, feedbackAudio: 'بارك الله فيك! البطل الحقيقي يساعد أصدقاءه دائماً!' },
+      { id: 'o1', label: 'أساعده ليقف', icon: 'helpFriend', isCorrect: true, feedbackAudioId: 'heart_fall_ok', feedbackAudio: 'بارك الله فيك! البطل الحقيقي يساعد أصدقاءه دائماً!' },
       { id: 'o2', label: 'أتركه حزيناً', icon: 'sadFace', isCorrect: false, feedbackAudio: 'صديقنا يحتاج مساعدتنا، هيا نمد يدنا له!' },
     ],
   },
@@ -545,10 +584,11 @@ export const SMART_HEART_SCENARIOS: SmartHeartScenario[] = [
     id: 'sh-share',
     category: 'manners',
     title: 'المشاركة مع الأصدقاء',
+    promptAudioId: 'heart_share_q',
     promptAudio: 'أخوك أو صديقك يريد أن يلعب بالكرة معك. ماذا تفعل؟',
     sceneIcon: 'football',
     options: [
-      { id: 'o1', label: 'نتشارك اللعب معاً', icon: 'shareToys', isCorrect: true, feedbackAudio: 'ممتاز! اللعب معاً بالمشاركة أجمل بكثير!' },
+      { id: 'o1', label: 'نتشارك اللعب معاً', icon: 'shareToys', isCorrect: true, feedbackAudioId: 'heart_share_ok', feedbackAudio: 'ممتاز! اللعب معاً بالمشاركة أجمل بكثير!' },
       { id: 'o2', label: 'أغضب وأمنعه', icon: 'angryFace', isCorrect: false, feedbackAudio: 'المشاركة تجلب الحب والفرح بيننا!' },
     ],
   },
@@ -556,10 +596,11 @@ export const SMART_HEART_SCENARIOS: SmartHeartScenario[] = [
     id: 'sh-permission',
     category: 'manners',
     title: 'أدب الاستئذان',
+    promptAudioId: 'heart_permission_q',
     promptAudio: 'تريد الدخول إلى غرفة ماما وبابا أو أخذ شيء لغيرك. ماذا تفعل أولاً؟',
     sceneIcon: 'parents',
     options: [
-      { id: 'o1', label: 'أطرق الباب وأستأذن', icon: 'knockDoor', isCorrect: true, feedbackAudio: 'أحسنت يا مؤدب! الاستئذان من أجمل الأخلاق!' },
+      { id: 'o1', label: 'أطرق الباب وأستأذن', icon: 'knockDoor', isCorrect: true, feedbackAudioId: 'heart_permission_ok', feedbackAudio: 'أحسنت يا مؤدب! الاستئذان من أجمل الأخلاق!' },
       { id: 'o2', label: 'أدخل فجأة', icon: 'rocket', isCorrect: false, feedbackAudio: 'لا ندخل فجأة، نطرق الباب بلطف ونستأذن!' },
     ],
   },
@@ -567,10 +608,11 @@ export const SMART_HEART_SCENARIOS: SmartHeartScenario[] = [
     id: 'sh-truth',
     category: 'manners',
     title: 'البطل صادق دائماً',
+    promptAudioId: 'heart_truth_q',
     promptAudio: 'انكسرت لعبة دون قصد منك. ماذا تقول لماما وبابا؟',
     sceneIcon: 'toys',
     options: [
-      { id: 'o1', label: 'أقول الصدق بلطف', icon: 'truthful', isCorrect: true, feedbackAudio: 'ما شاء الله! الصدق صفة الأبطال الذين يحبهم الله!' },
+      { id: 'o1', label: 'أقول الصدق بلطف', icon: 'truthful', isCorrect: true, feedbackAudioId: 'heart_truth_ok', feedbackAudio: 'ما شاء الله! الصدق صفة الأبطال الذين يحبهم الله!' },
       { id: 'o2', label: 'أخفي الأمر غاضباً', icon: 'angryFace', isCorrect: false, feedbackAudio: 'الصدق يجعل ماما وبابا فخورين بك دائماً!' },
     ],
   },
@@ -578,10 +620,11 @@ export const SMART_HEART_SCENARIOS: SmartHeartScenario[] = [
     id: 'sh-thanks',
     category: 'manners',
     title: 'كلمة الشكر الجميلة',
+    promptAudioId: 'heart_thanks_q',
     promptAudio: 'قدّمت لك ماما عصيراً طازجاً أو هدية. ماذا تقول لها؟',
     sceneIcon: 'apple',
     options: [
-      { id: 'o1', label: 'أقول شكراً بابتسامة', icon: 'thanks', isCorrect: true, feedbackAudio: 'رائع! كلمة شكراً تسعد قلب ماما وبابا!' },
+      { id: 'o1', label: 'أقول شكراً بابتسامة', icon: 'thanks', isCorrect: true, feedbackAudioId: 'heart_thanks_ok', feedbackAudio: 'رائع! كلمة شكراً تسعد قلب ماما وبابا!' },
       { id: 'o2', label: 'آخذه وأذهب حزيناً', icon: 'sadFace', isCorrect: false, feedbackAudio: 'تذكر أن تقول شكراً بابتسامة جميلة!' },
     ],
   },
@@ -589,10 +632,11 @@ export const SMART_HEART_SCENARIOS: SmartHeartScenario[] = [
     id: 'sh-parents',
     category: 'manners',
     title: 'بر الوالدين',
+    promptAudioId: 'heart_parents_q',
     promptAudio: 'ندتك ماما لتساعدها في ترتيب الطاولة. كيف تستجيب؟',
     sceneIcon: 'parents',
     options: [
-      { id: 'o1', label: 'أساعدها بحب وحضن', icon: 'hugParents', isCorrect: true, feedbackAudio: 'رضى الله في رضى الوالدين! أنت رائع يا أسامة!' },
+      { id: 'o1', label: 'أساعدها بحب وحضن', icon: 'hugParents', isCorrect: true, feedbackAudioId: 'heart_parents_ok', feedbackAudio: 'رضى الله في رضى الوالدين! أنت رائع يا أسامة!' },
       { id: 'o2', label: 'أغضب وأرفض', icon: 'angryFace', isCorrect: false, feedbackAudio: 'نسمع كلام ماما وبابا بكل حب واحترام!' },
     ],
   },
@@ -600,10 +644,11 @@ export const SMART_HEART_SCENARIOS: SmartHeartScenario[] = [
     id: 'sh-kind-words',
     category: 'emotions',
     title: 'صديقك حزين، كيف تسعده؟',
+    promptAudioId: 'heart_kind_q',
     promptAudio: 'رأيت صديقك يبكي لأنه اشتاق لوالدته. ماذا تقدم له؟',
     sceneIcon: 'sadFace',
     options: [
-      { id: 'o1', label: 'ابتسامة ولعبة لطيفة', icon: 'shareToys', isCorrect: true, feedbackAudio: 'قلبُك ذكي ورحيم يا أسامة!' },
+      { id: 'o1', label: 'ابتسامة ولعبة لطيفة', icon: 'shareToys', isCorrect: true, feedbackAudioId: 'heart_kind_ok', feedbackAudio: 'قلبُك ذكي ورحيم يا أسامة!' },
       { id: 'o2', label: 'وجه غاضب', icon: 'angryFace', isCorrect: false, feedbackAudio: 'الصديق الحزين يحتاج ابتسامة وكلمة طيبة!' },
     ],
   },

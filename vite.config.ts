@@ -12,12 +12,12 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+        includeAssets: ['assets/osama-hero-standing.jpg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'audio/manifest.json'],
         manifest: {
           id: '/',
-          name: 'كابتن شاص - رفيق الأبطال التعليمي',
-          short_name: 'كابتن شاص',
-          description: 'تطبيق تعليمي تفاعلي للأطفال في عالم سيارات الشاص وكرة القدم لتنمية الذاكرة والمنطق والفضول',
+          name: 'البطل أسامة - رفيق التعلم والإبداع',
+          short_name: 'البطل أسامة',
+          description: 'منصة تعليمية تفاعلية صوتية وبصرية للبطل أسامة لتنمية الاستكشاف والذكاء والذاكرة والمشاعر والإبداع',
           theme_color: '#FBF8F3',
           background_color: '#FBF8F3',
           display: 'standalone',
@@ -47,7 +47,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json,mp3}'],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

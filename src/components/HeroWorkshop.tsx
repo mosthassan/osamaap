@@ -4,7 +4,7 @@ import { Lightbulb, Volume2 } from 'lucide-react';
 import { generateGeniusPuzzle } from '../engine/games';
 import { GeniusMode, GeniusOption } from '../engine/types';
 import { GameItemSVG } from './ShasGraphics';
-import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
+import { playAudio, playDadPraiseOrSpeak, playSound } from '../engine/audio';
 import { ConfettiBurst } from './ConfettiBurst';
 
 interface HeroWorkshopProps {
@@ -40,13 +40,13 @@ export const HeroWorkshop: React.FC<HeroWorkshopProps> = ({
     setSelectedId(null);
     setWrongId(null);
     setShowHint(false);
-    speakArabic(puzzle.promptAudio, voiceEnabled);
+    void playAudio(puzzle.promptAudioId, puzzle.promptAudio, voiceEnabled);
 
     const timer = window.setTimeout(() => {
       setShowHint(true);
     }, 9000);
     return () => window.clearTimeout(timer);
-  }, [puzzle.id, puzzle.promptAudio, voiceEnabled]);
+  }, [puzzle.id, puzzle.promptAudioId, puzzle.promptAudio, voiceEnabled]);
 
   const handleOptionClick = (opt: GeniusOption) => {
     if (selectedId) return;
@@ -61,12 +61,12 @@ export const HeroWorkshop: React.FC<HeroWorkshopProps> = ({
       if (nextCount >= 2) {
         window.setTimeout(() => {
           playSound('fanfare', sfxEnabled);
-          playDadPraiseOrSpeak('عبقري يا أسامة! ذكاؤك رائع جداً!', voiceEnabled);
+          void playDadPraiseOrSpeak('win_genius', 'عبقري يا أسامة! ذكاؤك رائع جداً!', voiceEnabled);
           setCelebrationStars(6);
           setSolvedInRound(0);
         }, 500);
       } else {
-        speakArabic(`أحسنت يا أسامة! ${opt.voiceLabel}!`, voiceEnabled);
+        void playAudio('', `أحسنت يا أسامة! ${opt.voiceLabel}!`, voiceEnabled);
         setSolvedInRound(nextCount);
         window.setTimeout(() => {
           setPuzzleIndex((i) => i + 1);
@@ -75,7 +75,7 @@ export const HeroWorkshop: React.FC<HeroWorkshopProps> = ({
     } else {
       setWrongId(opt.id);
       playSound('error', sfxEnabled);
-      speakArabic(`${opt.voiceLabel}. فكّر قليلاً وجرّب خياراً آخر يا بطل!`, voiceEnabled);
+      void playAudio('', `${opt.voiceLabel}. فكّر قليلاً وجرّب خياراً آخر يا بطل!`, voiceEnabled);
       onSolved(0, false);
     }
   };
@@ -87,7 +87,7 @@ export const HeroWorkshop: React.FC<HeroWorkshopProps> = ({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => speakArabic(puzzle.promptAudio, true)}
+            onClick={() => void playAudio(puzzle.promptAudioId, puzzle.promptAudio, true)}
             aria-label="إعادة نطق السؤال"
             className="clay-btn flex h-14 w-14 items-center justify-center rounded-full bg-orange-500 text-white cursor-pointer shrink-0"
           >
@@ -134,7 +134,7 @@ export const HeroWorkshop: React.FC<HeroWorkshopProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => speakArabic(puzzle.promptAudio, true)}
+              onClick={() => void playAudio(puzzle.promptAudioId, puzzle.promptAudio, true)}
               aria-label="استمع للسؤال"
               className="clay-btn flex min-h-[56px] min-w-[56px] items-center justify-center rounded-full bg-amber-400 text-stone-950 cursor-pointer shrink-0"
             >

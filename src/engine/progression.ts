@@ -91,6 +91,7 @@ export const DEFAULT_MISSIONS: HeroMission[] = [
   {
     id: 'm-toys',
     title: 'ترتيب الألعاب',
+    voicePromptAudioId: 'mission_toys',
     voicePrompt: 'يا أسامة البطل، هل رتبت ألعابك في مكانها الجميل؟',
     icon: 'toys',
     stars: 5,
@@ -99,6 +100,7 @@ export const DEFAULT_MISSIONS: HeroMission[] = [
   {
     id: 'm-teeth',
     title: 'غسل الأسنان',
+    voicePromptAudioId: 'mission_teeth',
     voicePrompt: 'هل نظفت أسنانك بالفرشاة لتلمع كالنجوم؟',
     icon: 'teeth',
     stars: 5,
@@ -107,6 +109,7 @@ export const DEFAULT_MISSIONS: HeroMission[] = [
   {
     id: 'm-water',
     title: 'شرب الماء',
+    voicePromptAudioId: 'mission_water',
     voicePrompt: 'جسم البطل يحتاج للماء النقي! هل شربت كوب ماء الآن؟',
     icon: 'water',
     stars: 4,
@@ -115,6 +118,7 @@ export const DEFAULT_MISSIONS: HeroMission[] = [
   {
     id: 'm-parents',
     title: 'مساعدة ماما وبابا',
+    voicePromptAudioId: 'mission_parents',
     voicePrompt: 'الأبطال الحقيقيون يساعدون ماما وبابا بكل حب وسعادة!',
     icon: 'parents',
     stars: 6,
@@ -123,6 +127,7 @@ export const DEFAULT_MISSIONS: HeroMission[] = [
   {
     id: 'm-thanks',
     title: 'قول شكراً بابتسامة',
+    voicePromptAudioId: 'mission_thanks',
     voicePrompt: 'هل قلت شكراً لمن قدّم لك شيئاً جميلاً اليوم؟',
     icon: 'thanks',
     stars: 4,

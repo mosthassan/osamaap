@@ -4,7 +4,7 @@ import { ACHIEVEMENTS, GARAGE_ITEMS } from '../engine/progression';
 import { CompanionConfig, GarageCategory } from '../engine/types';
 import { GameItemSVG } from './ShasGraphics';
 import { OsamaHeroAvatar } from './OsamaHeroAvatar';
-import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
+import { playAudio, playDadPraiseOrSpeak, playSound } from '../engine/audio';
 
 interface HeroesGarageProps {
   stars: number;
@@ -38,7 +38,11 @@ export const HeroesGarage: React.FC<HeroesGarageProps> = ({
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    speakArabic('كنز الأبطال ومعرض الجوائز! افتح سيارات الشاص والسباق والكرات والكؤوس بنجومك يا أسامة!', voiceEnabled);
+    void playAudio(
+      'treasure_intro',
+      'كنز الأبطال ومعرض الجوائز! افتح سيارات الشاص والسباق والكرات والكؤوس بنجومك يا أسامة!',
+      voiceEnabled
+    );
   }, [voiceEnabled]);
 
   const isEquipped = (item: (typeof GARAGE_ITEMS)[number]) => {
@@ -54,15 +58,23 @@ export const HeroesGarage: React.FC<HeroesGarageProps> = ({
     const result = onSelectGarageItem(item.id);
     if (result === 'unlocked') {
       playSound('fanfare', sfxEnabled);
-      playDadPraiseOrSpeak(`مبروك يا أسامة! فتحت جائزة ${item.name}!`, voiceEnabled);
+      void playDadPraiseOrSpeak(
+        'win_treasure',
+        `مبروك يا أسامة! فتحت جائزة ${item.name}!`,
+        voiceEnabled
+      );
       setFeedback(`تم فتح وتجهيز: ${item.name}`);
     } else if (result === 'equipped') {
       playSound('engine', sfxEnabled);
-      speakArabic(`رائع! ${item.name}!`, voiceEnabled);
+      void playAudio('', `رائع! ${item.name}!`, voiceEnabled);
       setFeedback(`تم اختيار: ${item.name}`);
     } else if (result === 'insufficient_stars') {
       playSound('error', sfxEnabled);
-      speakArabic('نحتاج نجوماً أكثر يا أسامة! العب وتعلم لتربح نجوماً!', voiceEnabled);
+      void playAudio(
+        'treasure_need_stars',
+        'نحتاج نجوماً أكثر يا أسامة! العب وتعلم لتربح نجوماً!',
+        voiceEnabled
+      );
       setFeedback(`تحتاج إلى ${item.cost} ${item.cost <= 10 ? 'نجوم' : 'نجمة'}`);
     }
   };
@@ -78,7 +90,11 @@ export const HeroesGarage: React.FC<HeroesGarageProps> = ({
             <button
               type="button"
               onClick={() =>
-                speakArabic('هنا كنز الأبطال! افتح الشاص وسيارة السباق والكرات الذهبية بنجومك!', true)
+                void playAudio(
+                  'treasure_intro',
+                  'هنا كنز الأبطال! افتح الشاص وسيارة السباق والكرات الذهبية بنجومك!',
+                  true
+                )
               }
               aria-label="استمع لوصف معرض الجوائز"
               className="clay-btn flex h-12 w-12 items-center justify-center rounded-full bg-amber-400 text-stone-950 cursor-pointer shrink-0"

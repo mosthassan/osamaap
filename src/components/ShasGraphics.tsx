@@ -40,7 +40,7 @@ export const CaptainShasSVG: React.FC<CaptainShasSVGProps> = ({
     <motion.svg
       viewBox="0 0 380 245"
       className={className}
-      aria-label={isRacecar ? 'سيارة السباق البطل' : 'كابتن شاص'}
+      aria-label={isRacecar ? 'سيارة السباق البطل' : 'سيارة الشاص'}
       animate={
         mood === 'excited' || mood === 'cheering'
           ? { y: [0, -8, 0, -5, 0], rotate: [0, -1.5, 1.5, 0] }

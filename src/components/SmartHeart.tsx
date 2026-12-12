@@ -4,7 +4,7 @@ import { CheckCircle2, Volume2 } from 'lucide-react';
 import { SMART_HEART_SCENARIOS } from '../engine/games';
 import { SmartHeartOption } from '../engine/types';
 import { GameItemSVG } from './ShasGraphics';
-import { playDadPraiseOrSpeak, playSound, speakArabic } from '../engine/audio';
+import { playAudio, playDadPraiseOrSpeak, playSound } from '../engine/audio';
 import { ConfettiBurst } from './ConfettiBurst';
 
 interface SmartHeartProps {
@@ -29,21 +29,25 @@ export const SmartHeart: React.FC<SmartHeartProps> = ({
 
   useEffect(() => {
     setWrongId(null);
-    speakArabic(scenario.promptAudio, voiceEnabled);
-  }, [scenario.id, scenario.promptAudio, voiceEnabled]);
+    void playAudio(scenario.promptAudioId, scenario.promptAudio, voiceEnabled);
+  }, [scenario.id, scenario.promptAudioId, scenario.promptAudio, voiceEnabled]);
 
   const handleOptionSelect = (opt: SmartHeartOption) => {
     if (opt.isCorrect) {
       setWrongId(null);
       playSound('fanfare', sfxEnabled);
-      playDadPraiseOrSpeak(opt.feedbackAudio, voiceEnabled);
+      void playDadPraiseOrSpeak(
+        opt.feedbackAudioId || 'encourage_2',
+        opt.feedbackAudio,
+        voiceEnabled
+      );
       const earned = isAlreadyDone ? 2 : 5;
       setCelebrationStars(earned);
       onCompleteScenario(scenario.id, earned);
     } else {
       setWrongId(opt.id);
       playSound('error', sfxEnabled);
-      speakArabic(opt.feedbackAudio, voiceEnabled);
+      void playAudio('', opt.feedbackAudio, voiceEnabled);
     }
   };
 
@@ -55,7 +59,7 @@ export const SmartHeart: React.FC<SmartHeartProps> = ({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => speakArabic(scenario.promptAudio, true)}
+              onClick={() => void playAudio(scenario.promptAudioId, scenario.promptAudio, true)}
               aria-label="إعادة سماع الموقف"
               className="clay-btn flex h-14 w-14 items-center justify-center rounded-full bg-rose-500 text-white cursor-pointer shrink-0"
             >
@@ -113,7 +117,7 @@ export const SmartHeart: React.FC<SmartHeartProps> = ({
           </h3>
           <button
             type="button"
-            onClick={() => speakArabic(scenario.promptAudio, true)}
+            onClick={() => void playAudio(scenario.promptAudioId, scenario.promptAudio, true)}
             aria-label="استمع للموقف"
             className="clay-btn flex h-12 w-12 items-center justify-center rounded-full bg-amber-400 text-stone-950 cursor-pointer shrink-0"
           >
