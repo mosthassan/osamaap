@@ -30,6 +30,7 @@ export type CloudSyncStatus = 'synced' | 'syncing' | 'local' | 'offline';
 export interface CloudFamilyDoc {
   state?: Partial<AppState>;
   avatarBase64?: string | null;
+  customCarBase64?: string | null;
   updatedAt?: number;
   clientId?: string;
 }
@@ -47,6 +48,7 @@ export const SYNC_CODE_REGEX = /^\d{4,6}$/;
 // Stay safely below Firestore's 1 MiB (1,048,576 bytes) per-document limit
 export const MAX_VOICE_CLIP_BASE64_LENGTH = 900_000;
 export const MAX_AVATAR_BASE64_LENGTH = 350_000;
+export const MAX_CUSTOM_CAR_BASE64_LENGTH = 350_000;
 
 const ARABIC_DIGIT_MAP: Record<string, string> = {
   '٠': '0',
@@ -293,6 +295,7 @@ export function buildStateSyncSignature(state: AppState): string {
     completedExploreIds: state.completedExploreIds,
     completedHeartIds: state.completedHeartIds,
     creativeDrawingsCount: state.creativeDrawingsCount,
+    palestineTripsCompleted: state.palestineTripsCompleted || 0,
     missions: state.missions,
     unlockedAchievements: state.unlockedAchievements,
     settings: state.settings,
@@ -396,6 +399,35 @@ export async function pushAvatarToCloud(avatarBase64: string | null): Promise<bo
   }
 }
 
+export async function pushCustomCarToCloud(customCarBase64: string | null): Promise<boolean> {
+  const syncCode = loadSyncCode();
+  if (!syncCode) return false;
+  const db = getCloudDb();
+  if (!db) return false;
+
+  if (customCarBase64 && customCarBase64.length > MAX_CUSTOM_CAR_BASE64_LENGTH) {
+    console.warn('[SmartSync] Custom car image exceeds compact cloud limit, skipping upload.');
+    return false;
+  }
+
+  try {
+    const familyRef = doc(db, 'families', syncCode);
+    await setDoc(
+      familyRef,
+      {
+        customCarBase64,
+        updatedAt: Date.now(),
+        clientId: CLIENT_ID,
+      },
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    console.warn('[SmartSync] Background custom car push failed:', err);
+    return false;
+  }
+}
+
 export async function pushVoiceClipToCloud(audioId: string, blob: Blob): Promise<boolean> {
   const syncCode = loadSyncCode();
   if (!syncCode || !audioId) return false;
@@ -453,6 +485,8 @@ export interface LinkFamilyResult {
   pulledState?: Partial<AppState>;
   pulledAvatar?: string | null;
   hasPulledAvatarField?: boolean;
+  pulledCustomCar?: string | null;
+  hasPulledCustomCarField?: boolean;
   pulledVoiceClips?: Array<{ audioId: string; blob: Blob }>;
   pushedVoiceClipsCount?: number;
   error?: string;
@@ -462,6 +496,7 @@ export async function linkAndSyncFamily(params: {
   rawCode: string;
   localState: AppState;
   localAvatar: string | null;
+  localCustomCar?: string | null;
   localVoiceClips: Array<{ audioId: string; blob: Blob }>;
 }): Promise<LinkFamilyResult> {
   const syncCode = normalizeSyncCode(params.rawCode);
@@ -517,19 +552,26 @@ export async function linkAndSyncFamily(params: {
         pulledState: data.state,
         pulledAvatar: data.avatarBase64 ?? null,
         hasPulledAvatarField: Object.prototype.hasOwnProperty.call(data, 'avatarBase64'),
+        pulledCustomCar: data.customCarBase64 ?? null,
+        hasPulledCustomCarField: Object.prototype.hasOwnProperty.call(data, 'customCarBase64'),
         pulledVoiceClips,
       };
     }
 
-    // New sync code: upload current device data + avatar + local Dad clips
+    // New sync code: upload current device data + avatar + custom car + local Dad clips
     const safeAvatar =
       params.localAvatar && params.localAvatar.length <= MAX_AVATAR_BASE64_LENGTH
         ? params.localAvatar
+        : null;
+    const safeCustomCar =
+      params.localCustomCar && params.localCustomCar.length <= MAX_CUSTOM_CAR_BASE64_LENGTH
+        ? params.localCustomCar
         : null;
 
     await setDoc(familyRef, {
       state: params.localState,
       avatarBase64: safeAvatar,
+      customCarBase64: safeCustomCar,
       updatedAt: Date.now(),
       clientId: CLIENT_ID,
     });
@@ -577,6 +619,7 @@ export async function linkAndSyncFamily(params: {
 export interface FamilySyncCallbacks {
   onRemoteState: (remoteState: Partial<AppState>) => void;
   onRemoteAvatar: (avatarBase64: string | null) => void;
+  onRemoteCustomCar?: (customCarBase64: string | null) => void;
   onRemoteVoiceClipUpsert: (audioId: string, blob: Blob) => void;
   onRemoteVoiceClipRemove: (audioId: string) => void;
   onStatusChange: (status: CloudSyncStatus) => void;
@@ -614,6 +657,13 @@ export function subscribeToFamilySync(
 
       if (Object.prototype.hasOwnProperty.call(data, 'avatarBase64')) {
         callbacks.onRemoteAvatar(data.avatarBase64 ?? null);
+      }
+
+      if (
+        callbacks.onRemoteCustomCar &&
+        Object.prototype.hasOwnProperty.call(data, 'customCarBase64')
+      ) {
+        callbacks.onRemoteCustomCar(data.customCarBase64 ?? null);
       }
     },
     (err) => {

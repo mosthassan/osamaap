@@ -38,8 +38,11 @@ import {
 } from '../engine/audio';
 import {
   AVATAR_CHANGED_EVENT,
+  deleteCustomCar,
   deleteOsamaAvatar,
+  loadCustomCar,
   loadOsamaAvatar,
+  saveCustomCar,
   saveOsamaAvatar,
 } from '../engine/storage';
 import {
@@ -51,6 +54,7 @@ import {
 } from '../engine/firebase';
 import { computeCropLayout } from '../engine/avatar';
 import { OsamaHeroAvatar } from './OsamaHeroAvatar';
+import { CustomCarUploader } from './CustomCarUploader';
 
 interface ParentSettingsModalProps {
   open: boolean;
@@ -470,6 +474,7 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
         rawCode: normalized,
         localState: appState,
         localAvatar: loadOsamaAvatar(),
+        localCustomCar: loadCustomCar(),
         localVoiceClips: localClips,
       });
 
@@ -489,6 +494,14 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
           } else {
             deleteOsamaAvatar({ skipCloudSync: true });
             setAvatarUrl(null);
+          }
+        }
+
+        if (result.hasPulledCustomCarField) {
+          if (result.pulledCustomCar) {
+            saveCustomCar(result.pulledCustomCar, { skipCloudSync: true });
+          } else {
+            deleteCustomCar({ skipCloudSync: true });
           }
         }
 
@@ -883,6 +896,9 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
                 <p className="text-xs font-extrabold text-emerald-700">{avatarMessage}</p>
               )}
             </div>
+
+            {/* Custom Adventure Car Photo Uploader & Cropper */}
+            <CustomCarUploader companion={appState.companion} />
 
             {/* Daily Screen Time Selector */}
             <div>

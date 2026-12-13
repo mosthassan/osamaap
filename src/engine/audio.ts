@@ -2,6 +2,7 @@ import { deleteVoiceClipFromCloud, pushVoiceClipToCloud } from './firebase';
 
 export type SoundEffectType =
   | 'engine'
+  | 'horn'
   | 'whistle'
   | 'kick'
   | 'chime'
@@ -85,6 +86,41 @@ export function playSound(type: SoundEffectType, enabled: boolean = true): void 
       sub.start(now);
       osc.stop(now + 0.72);
       sub.stop(now + 0.72);
+      return;
+    }
+
+    if (type === 'horn') {
+      // Friendly double-honk ("بيب بيب!") dual-tone car horn
+      const honks = [0, 0.21];
+      honks.forEach((offsetSec) => {
+        const start = now + offsetSec;
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc2.type = 'triangle';
+        osc1.frequency.setValueAtTime(440, start);
+        osc2.frequency.setValueAtTime(554.37, start);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1400, start);
+
+        gain.gain.setValueAtTime(0.01, start);
+        gain.gain.linearRampToValueAtTime(0.22, start + 0.02);
+        gain.gain.setValueAtTime(0.2, start + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain).connect(ctx.destination);
+
+        osc1.start(start);
+        osc2.start(start);
+        osc1.stop(start + 0.17);
+        osc2.stop(start + 0.17);
+      });
       return;
     }
 

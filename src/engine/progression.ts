@@ -85,6 +85,12 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     description: 'جمع ٤٠ نجمة عبر جميع الأركان',
     icon: 'trophy',
   },
+  {
+    id: 'palestine-hero',
+    title: 'وسام بطل فلسطين',
+    description: 'أكمل رحلة أسامة إلى فلسطين والقدس الشريف',
+    icon: 'flag',
+  },
 ];
 
 export const DEFAULT_MISSIONS: HeroMission[] = [
@@ -171,6 +177,7 @@ export function createInitialAppState(today: string = getTodayDateString()): App
     completedExploreIds: [],
     completedHeartIds: [],
     creativeDrawingsCount: 0,
+    palestineTripsCompleted: 0,
     missions: DEFAULT_MISSIONS.map((m) => ({ ...m })),
     unlockedAchievements: [],
     settings: {
@@ -231,6 +238,9 @@ export function evaluateAchievements(state: AppState): string[] {
   }
   if (state.totalStarsEarned >= 40) {
     unlocked.add('champion-cup');
+  }
+  if ((state.palestineTripsCompleted || 0) >= 1) {
+    unlocked.add('palestine-hero');
   }
 
   return Array.from(unlocked);

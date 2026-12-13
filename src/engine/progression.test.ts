@@ -20,8 +20,15 @@ import {
   generateGeniusPuzzle,
   SMART_HEART_SCENARIOS,
 } from './games';
-import { computeCropLayout } from './avatar';
+import { computeCropLayout, computeRectCropLayout } from './avatar';
 import { groupAudioManifest, pickArabicVoice, resolveAudioTier } from './audio';
+import {
+  createInitialCollectibles,
+  findNextPendingGate,
+  getRoadBiome,
+  isFlagCompletelyColored,
+  PALESTINE_GATES,
+} from './palestineTrip';
 import {
   base64DataUrlToBlob,
   blobToBase64DataUrl,
@@ -286,6 +293,62 @@ test('mergeAppState safely merges partial cloud state and blob/base64 roundtrip 
   const decoded = base64DataUrlToBlob(encoded);
   assert.ok(decoded);
   const decodedBytes = new Uint8Array(await decoded!.arrayBuffer());
+  assert.equal(decodedBytes.length, sampleBytes.length);
   assert.deepEqual(Array.from(decodedBytes), Array.from(sampleBytes));
 });
+
+test('Palestine road trip biomes, gates, collectibles, flag coloring, and achievement work properly', () => {
+  assert.equal(getRoadBiome(0).id, 'desert');
+  assert.equal(getRoadBiome(35).id, 'olive');
+  assert.equal(getRoadBiome(65).id, 'orange');
+  assert.equal(getRoadBiome(90).id, 'alquds');
+
+  assert.equal(PALESTINE_GATES.length, 5);
+  assert.equal(findNextPendingGate(5, []), null);
+  assert.equal(findNextPendingGate(15, [])?.id, 'gate1_launch');
+  assert.equal(findNextPendingGate(15, [0]), null);
+  assert.equal(findNextPendingGate(99, [0, 1, 2, 3])?.id, 'gate5_alquds');
+
+  assert.equal(
+    isFlagCompletelyColored({ black: true, white: true, green: true, red: false }),
+    false
+  );
+  assert.equal(
+    isFlagCompletelyColored({ black: true, white: true, green: true, red: true }),
+    true
+  );
+
+  const collectibles = createInitialCollectibles();
+  assert.ok(collectibles.length >= 10);
+  assert.ok(collectibles.every((c) => !c.collected));
+
+  // Verify manifest contains all Palestine gate & intro phrases
+  const manifestPath = path.resolve(process.cwd(), 'public/audio/manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as { id: string }[];
+  const manifestIds = new Set(manifest.map((m) => m.id));
+  assert.ok(manifestIds.has('palestine_pillar'));
+  assert.ok(manifestIds.has('palestine_intro'));
+  assert.ok(manifestIds.has('palestine_gate4_kaaba_q'));
+  assert.ok(manifestIds.has('palestine_gate4_ramadan_q'));
+  for (const gate of PALESTINE_GATES) {
+    assert.ok(manifestIds.has(gate.audioId), `Missing gate audio ${gate.audioId}`);
+    assert.ok(manifestIds.has(gate.winAudioId), `Missing gate win audio ${gate.winAudioId}`);
+  }
+
+  // Verify palestine-hero achievement unlocks upon completing 1 trip
+  const state = createInitialAppState('2026-12-12');
+  assert.equal(evaluateAchievements(state).includes('palestine-hero'), false);
+  const completedState = mergeAppState({ palestineTripsCompleted: 1 }, '2026-12-12');
+  assert.equal(evaluateAchievements(completedState).includes('palestine-hero'), true);
+
+  // Verify rectangular car crop layout covers 400x240 frame cleanly
+  const carRect = computeRectCropLayout(1200, 900, 400, 240, 1.4, 9999, -9999);
+  assert.ok(carRect.drawW >= 400);
+  assert.ok(carRect.drawH >= 240);
+  assert.ok(carRect.drawX <= 0.001);
+  assert.ok(carRect.drawY <= 0.001);
+  assert.ok(carRect.drawX + carRect.drawW >= 399.999);
+  assert.ok(carRect.drawY + carRect.drawH >= 239.999);
+});
+
 

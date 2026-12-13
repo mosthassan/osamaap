@@ -1,5 +1,6 @@
 export type AppView =
   | 'home'
+  | 'palestine'
   | 'explore'
   | 'genius'
   | 'memory'
@@ -57,7 +58,7 @@ export interface AchievementDef {
   id: string;
   title: string;
   description: string;
-  icon: 'trophy' | 'star' | 'shas' | 'brain' | 'compass' | 'heart' | 'palette';
+  icon: 'trophy' | 'star' | 'shas' | 'brain' | 'compass' | 'heart' | 'palette' | 'flag';
 }
 
 export interface ParentSettings {
@@ -81,6 +82,7 @@ export interface AppState {
   completedExploreIds: string[];
   completedHeartIds: string[];
   creativeDrawingsCount: number;
+  palestineTripsCompleted: number;
   missions: HeroMission[];
   unlockedAchievements: string[];
   settings: ParentSettings;

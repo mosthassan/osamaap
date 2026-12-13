@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Brain,
   Compass,
+  Flag,
   Fuel,
   Heart,
   Home,
@@ -16,16 +17,19 @@ import {
   VolumeX,
 } from 'lucide-react';
 import {
+  ACHIEVEMENTS,
   computeNextAdaptiveProgress,
   evaluateAchievements,
   tickDailyUsage,
   unlockOrEquipGarageItem,
 } from './engine/progression';
 import {
+  deleteCustomCar,
   deleteOsamaAvatar,
   loadAppState,
   mergeAppState,
   saveAppState,
+  saveCustomCar,
   saveOsamaAvatar,
 } from './engine/storage';
 import {
@@ -54,6 +58,7 @@ import { SmartHeart } from './components/SmartHeart';
 import { CreativeStudio } from './components/CreativeStudio';
 import { RealMissions } from './components/RealMissions';
 import { HeroesGarage } from './components/HeroesGarage';
+import { PalestineRoadTrip } from './components/PalestineRoadTrip';
 import { ParentGateModal } from './components/ParentGateModal';
 import { ParentSettingsModal } from './components/ParentSettingsModal';
 import { SleepModeOverlay } from './components/SleepModeOverlay';
@@ -137,6 +142,13 @@ export default function App() {
           saveOsamaAvatar(avatarBase64, { skipCloudSync: true });
         } else {
           deleteOsamaAvatar({ skipCloudSync: true });
+        }
+      },
+      onRemoteCustomCar: (customCarBase64) => {
+        if (customCarBase64) {
+          saveCustomCar(customCarBase64, { skipCloudSync: true });
+        } else {
+          deleteCustomCar({ skipCloudSync: true });
         }
       },
       onRemoteVoiceClipUpsert: (audioId, blob) => {
@@ -288,6 +300,17 @@ export default function App() {
       missions: prev.missions.map((m) =>
         m.id === missionId ? { ...m, completedToday: true } : m
       ),
+    }));
+  };
+
+  const handlePalestineRoadStar = () => {
+    awardAndTrack(1, (prev) => prev);
+  };
+
+  const handlePalestineTripComplete = (bonusStars: number) => {
+    awardAndTrack(bonusStars, (prev) => ({
+      ...prev,
+      palestineTripsCompleted: (prev.palestineTripsCompleted || 0) + 1,
     }));
   };
 
@@ -447,6 +470,7 @@ export default function App() {
           >
             {[
               { id: 'home', label: 'الرئيسية' },
+              { id: 'palestine', label: 'رحلة فلسطين' },
               { id: 'explore', label: 'الاستكشاف' },
               { id: 'genius', label: 'العبقري' },
               { id: 'memory', label: 'الذاكرة' },
@@ -615,7 +639,9 @@ export default function App() {
                       className="clay-btn flex min-h-[56px] flex-1 items-center justify-center gap-2 bg-amber-400 px-5 py-3 font-display text-base font-black text-stone-950 cursor-pointer whitespace-nowrap"
                     >
                       <Trophy className="h-5 w-5" />
-                      <span>كنز الأبطال ({appState.unlockedAchievements.length}/٧)</span>
+                      <span>
+                        كنز الأبطال ({appState.unlockedAchievements.length}/{ACHIEVEMENTS.length})
+                      </span>
                     </button>
 
                     <button
@@ -654,9 +680,76 @@ export default function App() {
                   </button>
                 </div>
                 <span className="text-sm font-bold text-stone-500">
-                  ٦ أركان صوتية وبصرية
+                  مغامرة القيادة + ٦ أركان تعليمية
                 </span>
               </div>
+
+              {/* Featured Flagship Adventure: Osama's Road Trip to Palestine */}
+              <motion.article
+                whileHover={{ y: -3 }}
+                className="clay-card mb-5 overflow-hidden bg-gradient-to-l from-emerald-50 via-[#FFFDF7] to-amber-50/90 border-2 border-emerald-300/85 p-5 sm:p-6"
+              >
+                <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                  <div className="flex items-center gap-4 text-right w-full md:w-auto">
+                    <div className="flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-600 to-emerald-800 p-2.5 text-white shadow-md">
+                      {/* Mini Palestine Flag SVG */}
+                      <svg viewBox="0 0 90 54" className="w-14 h-9 rounded-md shadow-xs" aria-hidden="true">
+                        <rect x="0" y="0" width="90" height="18" fill="#1C1917" />
+                        <rect x="0" y="18" width="90" height="18" fill="#FFFFFF" />
+                        <rect x="0" y="36" width="90" height="18" fill="#15803D" />
+                        <polygon points="0,0 34,27 0,54" fill="#DC2626" />
+                      </svg>
+                      <span className="mt-1 text-[11px] font-black text-amber-200">القدس 🕌</span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-black text-white">
+                          <Flag className="h-3 w-3" />
+                          <span>مغامرة قيادة جديدة</span>
+                        </span>
+                        {appState.palestineTripsCompleted > 0 && (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black text-amber-800">
+                            مكتملة {appState.palestineTripsCompleted}× 🏅
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="font-display text-xl sm:text-2xl font-black text-stone-900">
+                        رحلة أسامة إلى فلسطين
+                      </h2>
+                      <p className="text-xs sm:text-sm font-bold text-stone-600">
+                        قُد سيارتك عبر الجبال وبساتين الزيتون وبيارات يافا حتى نصل إلى القدس وقبة الصخرة!
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 w-full md:w-auto shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void playAudio(
+                          'palestine_pillar',
+                          'رحلة أسامة إلى فلسطين! قد سيارتك عبر الجبال وبساتين الزيتون وبيارات البرتقال حتى نصل إلى القدس الشريف!',
+                          true
+                        )
+                      }
+                      aria-label="استمع لوصف رحلة أسامة إلى فلسطين"
+                      className="flex min-h-[54px] min-w-[54px] items-center justify-center rounded-full bg-white text-emerald-700 shadow-sm hover:bg-emerald-50 cursor-pointer shrink-0"
+                    >
+                      <Volume2 className="h-6 w-6" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('palestine')}
+                      data-testid="enter-palestine-trip-btn"
+                      className="clay-btn flex min-h-[58px] flex-1 md:flex-none items-center justify-center gap-2 bg-emerald-600 px-6 py-3 font-display text-base sm:text-lg font-black text-white cursor-pointer whitespace-nowrap"
+                    >
+                      <span>انطلق في الرحلة! 🚙</span>
+                    </button>
+                  </div>
+                </div>
+              </motion.article>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 {pillars.map((pillar) => (
@@ -703,6 +796,17 @@ export default function App() {
               </div>
             </section>
           </div>
+        )}
+
+        {view === 'palestine' && (
+          <PalestineRoadTrip
+            companion={appState.companion}
+            voiceEnabled={appState.settings.voiceEnabled}
+            sfxEnabled={appState.settings.sfxEnabled}
+            onCollectRoadStar={handlePalestineRoadStar}
+            onCompleteTrip={handlePalestineTripComplete}
+            onGoHome={() => navigateTo('home')}
+          />
         )}
 
         {view === 'explore' && (

@@ -7,6 +7,7 @@ import {
 import {
   markStateSignatureSynced,
   pushAvatarToCloud,
+  pushCustomCarToCloud,
   scheduleFamilyStatePush,
 } from './firebase';
 
@@ -48,6 +49,10 @@ export function mergeAppState(
       typeof parsed.creativeDrawingsCount === 'number'
         ? parsed.creativeDrawingsCount
         : base.creativeDrawingsCount,
+    palestineTripsCompleted:
+      typeof parsed.palestineTripsCompleted === 'number'
+        ? parsed.palestineTripsCompleted
+        : base.palestineTripsCompleted,
     missions:
       Array.isArray(parsed.missions) && parsed.missions.length > 0
         ? parsed.missions
@@ -137,6 +142,49 @@ export function deleteOsamaAvatar(options?: { skipCloudSync?: boolean }): void {
     window.dispatchEvent(new Event(AVATAR_CHANGED_EVENT));
     if (!options?.skipCloudSync) {
       void pushAvatarToCloud(null);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export const CUSTOM_CAR_STORAGE_KEY = 'osama_custom_car_v1';
+export const CUSTOM_CAR_CHANGED_EVENT = 'osama-custom-car-changed';
+
+export function loadCustomCar(): string | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_CAR_STORAGE_KEY);
+    return raw && raw.startsWith('data:image/') ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCustomCar(
+  dataUrl: string,
+  options?: { skipCloudSync?: boolean }
+): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    window.localStorage.setItem(CUSTOM_CAR_STORAGE_KEY, dataUrl);
+    window.dispatchEvent(new Event(CUSTOM_CAR_CHANGED_EVENT));
+    if (!options?.skipCloudSync) {
+      void pushCustomCarToCloud(dataUrl);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function deleteCustomCar(options?: { skipCloudSync?: boolean }): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(CUSTOM_CAR_STORAGE_KEY);
+    window.dispatchEvent(new Event(CUSTOM_CAR_CHANGED_EVENT));
+    if (!options?.skipCloudSync) {
+      void pushCustomCarToCloud(null);
     }
   } catch {
     // ignore
