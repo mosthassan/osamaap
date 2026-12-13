@@ -22,6 +22,16 @@ import {
 } from './games';
 import { computeCropLayout } from './avatar';
 import { groupAudioManifest, pickArabicVoice, resolveAudioTier } from './audio';
+import {
+  base64DataUrlToBlob,
+  blobToBase64DataUrl,
+  buildStateSyncSignature,
+  hasRequiredFirebaseConfig,
+  isValidSyncCode,
+  normalizeSyncCode,
+  readFirebaseEnvConfig,
+} from './firebase';
+import { mergeAppState } from './storage';
 
 test('initial state is personalized for Osama with 6-pillar progress', () => {
   const state = createInitialAppState('2026-12-12');
@@ -230,3 +240,52 @@ test('audio manifest.json contains unique IDs and covers all games and missions'
     }
   }
 });
+
+test('normalizeSyncCode and isValidSyncCode handle Arabic-Indic digits and 4-6 digit bounds', () => {
+  assert.equal(normalizeSyncCode('٢٠٢٦'), '2026');
+  assert.equal(normalizeSyncCode('ab-12 345678'), '123456');
+  assert.equal(isValidSyncCode('123'), false);
+  assert.equal(isValidSyncCode('1234'), true);
+  assert.equal(isValidSyncCode('202699'), true);
+  assert.equal(isValidSyncCode('1234567'), false);
+  assert.equal(isValidSyncCode('12ab'), false);
+});
+
+test('hasRequiredFirebaseConfig detects missing vs populated Vite env vars gracefully', () => {
+  const emptyCfg = readFirebaseEnvConfig({});
+  assert.equal(hasRequiredFirebaseConfig(emptyCfg), false);
+
+  const validCfg = readFirebaseEnvConfig({
+    VITE_FIREBASE_API_KEY: 'test-key',
+    VITE_FIREBASE_PROJECT_ID: 'osama-app',
+    VITE_FIREBASE_APP_ID: '1:123:web:abc',
+  });
+  assert.equal(hasRequiredFirebaseConfig(validCfg), true);
+});
+
+test('buildStateSyncSignature ignores 5-second ticks inside same minute and tracks meaningful changes', () => {
+  const s1 = createInitialAppState('2026-12-12');
+  const s2 = { ...s1, usedSecondsToday: 25 };
+  const s3 = { ...s1, stars: s1.stars + 3 };
+
+  assert.equal(buildStateSyncSignature(s1), buildStateSyncSignature(s2));
+  assert.notEqual(buildStateSyncSignature(s1), buildStateSyncSignature(s3));
+});
+
+test('mergeAppState safely merges partial cloud state and blob/base64 roundtrip preserves audio bytes', async () => {
+  const merged = mergeAppState({ stars: 42, creativeDrawingsCount: 3 }, '2026-12-12');
+  assert.equal(merged.stars, 42);
+  assert.equal(merged.creativeDrawingsCount, 3);
+  assert.equal(merged.childName, 'أسامة');
+  assert.ok(merged.missions.length >= 4);
+
+  const sampleBytes = new Uint8Array([1, 2, 3, 4, 250, 251, 252]);
+  const originalBlob = new Blob([sampleBytes], { type: 'audio/webm' });
+  const encoded = await blobToBase64DataUrl(originalBlob);
+  assert.ok(encoded.startsWith('data:audio/webm;base64,'));
+  const decoded = base64DataUrlToBlob(encoded);
+  assert.ok(decoded);
+  const decodedBytes = new Uint8Array(await decoded!.arrayBuffer());
+  assert.deepEqual(Array.from(decodedBytes), Array.from(sampleBytes));
+});
+

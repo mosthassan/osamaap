@@ -4,9 +4,13 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Cloud,
+  CloudOff,
+  Loader2,
   Mic,
   Moon,
   Play,
+  RefreshCw,
   RotateCcw,
   Settings,
   Square,
@@ -20,8 +24,11 @@ import {
 } from 'lucide-react';
 import { AppState, AudioManifestItem } from '../engine/types';
 import {
+  DAD_CLIPS_CHANGED_EVENT,
   deleteDadVoiceClip,
+  getAllDadVoiceClips,
   getArabicVoiceStatus,
+  getPreferredRecorderOptions,
   getSavedDadAudioIds,
   groupAudioManifest,
   playAudio,
@@ -30,16 +37,28 @@ import {
   stopAllAudio,
 } from '../engine/audio';
 import {
+  AVATAR_CHANGED_EVENT,
   deleteOsamaAvatar,
   loadOsamaAvatar,
   saveOsamaAvatar,
 } from '../engine/storage';
+import {
+  CloudSyncStatus,
+  isFirebaseConfigured,
+  isValidSyncCode,
+  linkAndSyncFamily,
+  normalizeSyncCode,
+} from '../engine/firebase';
 import { computeCropLayout } from '../engine/avatar';
 import { OsamaHeroAvatar } from './OsamaHeroAvatar';
 
 interface ParentSettingsModalProps {
   open: boolean;
   appState: AppState;
+  syncCode: string | null;
+  syncStatus: CloudSyncStatus;
+  onCloudSyncLinked: (code: string, pulledState?: Partial<AppState>) => void;
+  onCloudSyncDisconnect: () => void;
   onClose: () => void;
   onUpdateLimit: (minutes: number) => void;
   onToggleVoice: () => void;
@@ -58,6 +77,10 @@ const EXPORT_SIZE = 256;
 export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
   open,
   appState,
+  syncCode,
+  syncStatus,
+  onCloudSyncLinked,
+  onCloudSyncDisconnect,
   onClose,
   onUpdateLimit,
   onToggleVoice,
@@ -66,6 +89,15 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
   onTriggerSleepNow,
 }) => {
   const [activeTab, setActiveTab] = useState<ParentTab>('general');
+
+  // Cloud Sync Form State
+  const [syncInput, setSyncInput] = useState<string>(syncCode ?? '');
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<{
+    type: 'success' | 'error' | 'info';
+    text: string;
+  } | null>(null);
+  const firebaseReady = isFirebaseConfigured();
 
   // Dad Audio Studio State (manifest.json + IndexedDB keyed by item.id)
   const [manifestItems, setManifestItems] = useState<AudioManifestItem[]>([]);
@@ -98,6 +130,8 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
     if (open) {
       refreshSavedIds();
       setAvatarUrl(loadOsamaAvatar());
+      setSyncInput(syncCode ?? '');
+      setSyncMessage(null);
       setCropImage(null);
       setMicMessage(null);
       setAvatarMessage(null);
@@ -118,6 +152,23 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
           setManifestError('تعذّر تحميل قائمة الجمل الصوتية.');
           setManifestLoading(false);
         });
+
+      const onAvatarSync = () => setAvatarUrl(loadOsamaAvatar());
+      const onClipsSync = () => {
+        void refreshSavedIds();
+      };
+      window.addEventListener(AVATAR_CHANGED_EVENT, onAvatarSync);
+      window.addEventListener(DAD_CLIPS_CHANGED_EVENT, onClipsSync);
+
+      return () => {
+        window.removeEventListener(AVATAR_CHANGED_EVENT, onAvatarSync);
+        window.removeEventListener(DAD_CLIPS_CHANGED_EVENT, onClipsSync);
+        if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+          recorderRef.current.stop();
+        }
+        streamRef.current?.getTracks().forEach((t) => t.stop());
+        stopAllAudio();
+      };
     }
 
     return () => {
@@ -127,7 +178,7 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
       streamRef.current?.getTracks().forEach((t) => t.stop());
       stopAllAudio();
     };
-  }, [open, refreshSavedIds]);
+  }, [open, syncCode, refreshSavedIds]);
 
   const groupedManifest = useMemo(
     () => groupAudioManifest(manifestItems),
@@ -344,7 +395,8 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       const chunks: BlobPart[] = [];
-      const recorder = new MediaRecorder(stream);
+      const recOptions = getPreferredRecorderOptions();
+      const recorder = new MediaRecorder(stream, recOptions);
       recorderRef.current = recorder;
 
       recorder.ondataavailable = (e) => {
@@ -352,11 +404,17 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
       };
 
       recorder.onstop = async () => {
-        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        const blob = new Blob(chunks, {
+          type: recorder.mimeType || recOptions.mimeType || 'audio/webm',
+        });
         if (blob.size > 0) {
           await saveDadVoiceClip(audioId, blob);
           await refreshSavedIds();
-          setMicMessage('تم حفظ تسجيل صوت الأب لهذا النص بنجاح!');
+          setMicMessage(
+            syncCode && firebaseReady
+              ? 'تم حفظ تسجيل صوت الأب محلياً ومزامنته مع السحابة بنجاح!'
+              : 'تم حفظ تسجيل صوت الأب لهذا النص بنجاح!'
+          );
         }
         setRecordingId(null);
         stream.getTracks().forEach((t) => t.stop());
@@ -386,6 +444,89 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
     await refreshSavedIds();
     setMicMessage('تم حذف تسجيل الأب لهذا النص.');
   };
+
+  // ============================================================================
+  // Cloud Firestore Cross-Device Sync Handlers
+  // ============================================================================
+  const handleLinkCloudSync = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSyncMessage(null);
+
+    const normalized = normalizeSyncCode(syncInput);
+    setSyncInput(normalized);
+
+    if (!isValidSyncCode(normalized)) {
+      setSyncMessage({
+        type: 'error',
+        text: 'يرجى إدخال رمز رقمي من ٤ إلى ٦ أرقام فقط (مثلاً: 1234 أو 2026).',
+      });
+      return;
+    }
+
+    setSyncBusy(true);
+    try {
+      const localClips = await getAllDadVoiceClips();
+      const result = await linkAndSyncFamily({
+        rawCode: normalized,
+        localState: appState,
+        localAvatar: loadOsamaAvatar(),
+        localVoiceClips: localClips,
+      });
+
+      if (!result.ok || !result.syncCode) {
+        setSyncMessage({
+          type: 'error',
+          text: result.error || 'تعذّر إتمام المزامنة السحابية حالياً.',
+        });
+        return;
+      }
+
+      if (result.mode === 'pulled') {
+        if (result.hasPulledAvatarField) {
+          if (result.pulledAvatar) {
+            saveOsamaAvatar(result.pulledAvatar, { skipCloudSync: true });
+            setAvatarUrl(result.pulledAvatar);
+          } else {
+            deleteOsamaAvatar({ skipCloudSync: true });
+            setAvatarUrl(null);
+          }
+        }
+
+        const pulledClips = result.pulledVoiceClips || [];
+        for (const clip of pulledClips) {
+          await saveDadVoiceClip(clip.audioId, clip.blob, { skipCloudSync: true });
+        }
+        await refreshSavedIds();
+
+        onCloudSyncLinked(result.syncCode, result.pulledState);
+        setSyncMessage({
+          type: 'success',
+          text: `تم ربط الرمز (${result.syncCode}) وسحب تقدم أسامة وصورته (${pulledClips.length} تسجيل صوتي) من السحابة بنجاح!`,
+        });
+      } else {
+        onCloudSyncLinked(result.syncCode);
+        setSyncMessage({
+          type: 'success',
+          text: `تم إنشاء رمز المزامنة (${result.syncCode}) ورفع تقدم أسامة (${result.pushedVoiceClipsCount ?? 0} تسجيل صوتي) إلى السحابة!`,
+        });
+      }
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
+  const handleDisconnectCloudSync = () => {
+    onCloudSyncDisconnect();
+    setSyncInput('');
+    setSyncMessage({
+      type: 'info',
+      text: 'تم إيقاف المزامنة السحابية. جميع بيانات أسامة ما زالت محفوظة محلياً على هذا الجهاز.',
+    });
+  };
+
+  const isSyncedActive = Boolean(syncCode && firebaseReady && syncStatus === 'synced');
+  const isOfflineLinked = Boolean(syncCode && firebaseReady && syncStatus === 'offline');
+  const isSyncingState = Boolean(syncCode && firebaseReady && syncStatus === 'syncing');
 
   return (
     <div
@@ -485,6 +626,134 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
                   {appState.creativeDrawingsCount} لوحة
                 </p>
               </div>
+            </div>
+
+            {/* Cloud Cross-Device Sync (Firestore Spark Plan) */}
+            <div
+              className="clay-surface-warm p-4 space-y-3 border-2 border-sky-200/85"
+              data-testid="cloud-sync-section"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2.5">
+                <div className="space-y-0.5">
+                  <h4 className="font-display text-base font-black text-stone-900 flex items-center gap-1.5">
+                    <Cloud className="h-4 w-4 text-sky-600" />
+                    <span>المزامنة بين الأجهزة (السحابة) ☁️</span>
+                  </h4>
+                  <p className="text-xs font-bold text-stone-500 leading-relaxed">
+                    أدخل رمزاً رقمياً موحداً (٤ إلى ٦ أرقام) لمزامنة نجوم أسامة وجوائزه وصورته وتسجيلات الأب تلقائياً بين جميع الأجهزة
+                  </p>
+                </div>
+
+                <span
+                  data-testid="cloud-sync-status"
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-display text-xs font-black shrink-0 ${
+                    isSyncedActive
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : isSyncingState
+                        ? 'bg-sky-100 text-sky-800'
+                        : isOfflineLinked
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-stone-200/90 text-stone-700'
+                  }`}
+                >
+                  {isSyncedActive
+                    ? 'متصل ومتزامن 🟢'
+                    : isSyncingState
+                      ? 'جاري المزامنة... 🔄'
+                      : isOfflineLinked
+                        ? 'محفوظ محلياً (بدون إنترنت) 🟡'
+                        : 'وضع محلي فقط ⚪'}
+                </span>
+              </div>
+
+              {syncCode && firebaseReady && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-emerald-50/90 border border-emerald-200 px-3.5 py-2.5">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-900">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>
+                      رمز المزامنة الفعّال:{' '}
+                      <strong className="font-mono text-sm tracking-widest" dir="ltr">
+                        {syncCode}
+                      </strong>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDisconnectCloudSync}
+                    className="flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-rose-600 border border-rose-200 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <CloudOff className="h-3.5 w-3.5" />
+                    <span>إيقاف المزامنة</span>
+                  </button>
+                </div>
+              )}
+
+              <form
+                onSubmit={handleLinkCloudSync}
+                noValidate
+                className="flex flex-col sm:flex-row gap-2.5"
+              >
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{4,6}"
+                  maxLength={6}
+                  dir="ltr"
+                  value={syncInput}
+                  onChange={(e) => {
+                    setSyncInput(normalizeSyncCode(e.target.value));
+                    if (syncMessage) setSyncMessage(null);
+                  }}
+                  placeholder="2026"
+                  aria-label="رمز المزامنة الرقمي (4 إلى 6 أرقام)"
+                  data-testid="sync-code-input"
+                  className="clay-inset min-h-[48px] flex-1 px-4 py-2 text-center font-mono text-lg font-black tracking-[0.25em] text-stone-900 placeholder:tracking-normal placeholder:font-sans placeholder:text-sm placeholder:text-stone-400 focus:outline-2 focus:outline-sky-500"
+                />
+
+                <button
+                  type="submit"
+                  disabled={syncBusy}
+                  data-testid="link-sync-btn"
+                  className="clay-btn flex min-h-[48px] items-center justify-center gap-2 bg-sky-600 px-5 py-2 font-display text-sm font-black text-white cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                >
+                  {syncBusy ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>جاري المزامنة...</span>
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4" />
+                      <span>ربط ومزامنة الرمز</span>
+                    </>
+                  )}
+                </button>
+              </form>
+
+              {!firebaseReady && (
+                <p className="text-[11px] font-bold text-stone-500 leading-relaxed">
+                  ملاحظة: التطبيق يعمل بسلاسة في الوضع المحلي حالياً (بدون إنترنت). لتفعيل السحابة بين الأجهزة أضف مفاتيح{' '}
+                  <code className="font-mono text-stone-700" dir="ltr">
+                    VITE_FIREBASE_*
+                  </code>{' '}
+                  في إعدادات الاستضافة.
+                </p>
+              )}
+
+              {syncMessage && (
+                <p
+                  data-testid="cloud-sync-message"
+                  className={`text-xs font-extrabold leading-relaxed ${
+                    syncMessage.type === 'success'
+                      ? 'text-emerald-700'
+                      : syncMessage.type === 'error'
+                        ? 'text-rose-600'
+                        : 'text-sky-700'
+                  }`}
+                >
+                  {syncMessage.text}
+                </p>
+              )}
             </div>
 
             {/* Osama Hero Face Photo Uploader & Interactive Cropper */}

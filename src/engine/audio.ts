@@ -1,3 +1,5 @@
+import { deleteVoiceClipFromCloud, pushVoiceClipToCloud } from './firebase';
+
 export type SoundEffectType =
   | 'engine'
   | 'whistle'
@@ -454,6 +456,28 @@ export function speakArabic(text: string, enabled: boolean = true): void {
 
 const DAD_DB_NAME = 'osama_dad_voice_db';
 const DAD_STORE_NAME = 'clips';
+export const DAD_CLIPS_CHANGED_EVENT = 'osama-dad-clips-changed';
+
+export function getPreferredRecorderOptions(): MediaRecorderOptions {
+  const options: MediaRecorderOptions = {
+    audioBitsPerSecond: 24000,
+  };
+  if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
+    const candidates = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4',
+      'audio/ogg;codecs=opus',
+    ];
+    for (const mime of candidates) {
+      if (MediaRecorder.isTypeSupported(mime)) {
+        options.mimeType = mime;
+        break;
+      }
+    }
+  }
+  return options;
+}
 
 function openDadVoiceDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -473,9 +497,13 @@ function openDadVoiceDB(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveDadVoiceClip(audioId: string, blob: Blob): Promise<void> {
+export async function saveDadVoiceClip(
+  audioId: string,
+  blob: Blob,
+  options?: { skipCloudSync?: boolean }
+): Promise<void> {
   const db = await openDadVoiceDB();
-  return new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(DAD_STORE_NAME, 'readwrite');
     tx.objectStore(DAD_STORE_NAME).put(blob, audioId);
     tx.oncomplete = () => {
@@ -487,6 +515,14 @@ export async function saveDadVoiceClip(audioId: string, blob: Blob): Promise<voi
       reject(tx.error);
     };
   });
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(DAD_CLIPS_CHANGED_EVENT));
+  }
+
+  if (!options?.skipCloudSync) {
+    void pushVoiceClipToCloud(audioId, blob);
+  }
 }
 
 export async function getDadVoiceClip(audioId: string): Promise<Blob | null> {
@@ -509,7 +545,10 @@ export async function getDadVoiceClip(audioId: string): Promise<Blob | null> {
   }
 }
 
-export async function deleteDadVoiceClip(audioId: string): Promise<void> {
+export async function deleteDadVoiceClip(
+  audioId: string,
+  options?: { skipCloudSync?: boolean }
+): Promise<void> {
   try {
     const db = await openDadVoiceDB();
     await new Promise<void>((resolve, reject) => {
@@ -524,6 +563,12 @@ export async function deleteDadVoiceClip(audioId: string): Promise<void> {
         reject(tx.error);
       };
     });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(DAD_CLIPS_CHANGED_EVENT));
+    }
+    if (!options?.skipCloudSync) {
+      void deleteVoiceClipFromCloud(audioId);
+    }
   } catch {
     // ignore
   }
@@ -546,6 +591,38 @@ export async function getSavedDadAudioIds(): Promise<Set<string>> {
     });
   } catch {
     return new Set();
+  }
+}
+
+export async function getAllDadVoiceClips(): Promise<Array<{ audioId: string; blob: Blob }>> {
+  try {
+    const db = await openDadVoiceDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(DAD_STORE_NAME, 'readonly');
+      const store = tx.objectStore(DAD_STORE_NAME);
+      const keysReq = store.getAllKeys();
+      const valuesReq = store.getAll();
+
+      tx.oncomplete = () => {
+        db.close();
+        const keys = keysReq.result || [];
+        const values = valuesReq.result || [];
+        const list: Array<{ audioId: string; blob: Blob }> = [];
+        for (let i = 0; i < keys.length; i++) {
+          const val = values[i];
+          if (val instanceof Blob && val.size > 0) {
+            list.push({ audioId: String(keys[i]), blob: val });
+          }
+        }
+        resolve(list);
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
+    });
+  } catch {
+    return [];
   }
 }
 

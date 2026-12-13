@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
@@ -6,7 +6,6 @@ import {
   Compass,
   Fuel,
   Heart,
-  HeartHandshake,
   Home,
   Palette,
   Settings,
@@ -22,12 +21,27 @@ import {
   tickDailyUsage,
   unlockOrEquipGarageItem,
 } from './engine/progression';
-import { loadAppState, saveAppState } from './engine/storage';
+import {
+  deleteOsamaAvatar,
+  loadAppState,
+  mergeAppState,
+  saveAppState,
+  saveOsamaAvatar,
+} from './engine/storage';
+import {
+  clearSyncCode,
+  CloudSyncStatus,
+  isFirebaseConfigured,
+  loadSyncCode,
+  subscribeToFamilySync,
+} from './engine/firebase';
 import { AppState, AppView, GameItemIcon, ShasMood } from './engine/types';
 import {
+  deleteDadVoiceClip,
   playAudio,
   playDadPraiseOrSpeak,
   playSound,
+  saveDadVoiceClip,
   stopAllAudio,
   unlockMobileAudio,
 } from './engine/audio';
@@ -78,6 +92,13 @@ export default function App() {
   const [parentGateAction, setParentGateAction] = useState<'settings' | 'unlock_sleep' | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  // Cloud Firestore Cross-Device Sync State
+  const [syncCode, setSyncCode] = useState<string | null>(() => loadSyncCode());
+  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(() =>
+    loadSyncCode() && isFirebaseConfigured() ? 'syncing' : 'local'
+  );
+  const skipNextCloudPushRef = useRef(false);
+
   // Unlock mobile SpeechSynthesis & AudioContext on first user touch/click
   useEffect(() => {
     const onFirstTap = () => unlockMobileAudio();
@@ -89,10 +110,48 @@ export default function App() {
     };
   }, []);
 
-  // Persist every state change to localStorage
+  // Persist every state change to localStorage & push to Firestore in background
   useEffect(() => {
-    saveAppState(appState);
+    if (skipNextCloudPushRef.current) {
+      skipNextCloudPushRef.current = false;
+      saveAppState(appState, { skipCloudSync: true });
+    } else {
+      saveAppState(appState);
+    }
   }, [appState]);
+
+  // Real-time Firestore listener (onSnapshot) for cross-device live updates
+  useEffect(() => {
+    if (!syncCode || !isFirebaseConfigured()) {
+      setSyncStatus('local');
+      return;
+    }
+
+    const unsubscribe = subscribeToFamilySync(syncCode, {
+      onRemoteState: (remoteState) => {
+        skipNextCloudPushRef.current = true;
+        setAppState(mergeAppState(remoteState));
+      },
+      onRemoteAvatar: (avatarBase64) => {
+        if (avatarBase64) {
+          saveOsamaAvatar(avatarBase64, { skipCloudSync: true });
+        } else {
+          deleteOsamaAvatar({ skipCloudSync: true });
+        }
+      },
+      onRemoteVoiceClipUpsert: (audioId, blob) => {
+        void saveDadVoiceClip(audioId, blob, { skipCloudSync: true });
+      },
+      onRemoteVoiceClipRemove: (audioId) => {
+        void deleteDadVoiceClip(audioId, { skipCloudSync: true });
+      },
+      onStatusChange: (status) => {
+        setSyncStatus(status);
+      },
+    });
+
+    return () => unsubscribe();
+  }, [syncCode]);
 
   // Daily screen time anti-addiction timer (ticks every 5 seconds while active)
   useEffect(() => {
@@ -781,6 +840,21 @@ export default function App() {
       <ParentSettingsModal
         open={settingsOpen}
         appState={appState}
+        syncCode={syncCode}
+        syncStatus={syncStatus}
+        onCloudSyncLinked={(code, pulledState) => {
+          if (pulledState) {
+            skipNextCloudPushRef.current = true;
+            setAppState(mergeAppState(pulledState));
+          }
+          setSyncCode(code);
+          setSyncStatus('synced');
+        }}
+        onCloudSyncDisconnect={() => {
+          clearSyncCode();
+          setSyncCode(null);
+          setSyncStatus('local');
+        }}
         onClose={() => setSettingsOpen(false)}
         onUpdateLimit={(minutes) =>
           setAppState((prev) => ({
