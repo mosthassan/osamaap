@@ -87,9 +87,20 @@ export function isValidSyncCode(code: string): boolean {
   return SYNC_CODE_REGEX.test(code);
 }
 
+// User-provided public Firebase Web App configuration (Spark Plan)
+const DEFAULT_FIREBASE_CONFIG: FirebaseEnvConfig = {
+  apiKey: 'AIzaSyAI4bgL-mqvKa3nVNZxCVyPvPJX0EIxAgg',
+  authDomain: 'osamaap-f2e72.firebaseapp.com',
+  projectId: 'osamaap-f2e72',
+  storageBucket: 'osamaap-f2e72.firebasestorage.app',
+  messagingSenderId: '283855704039',
+  appId: '1:283855704039:web:8f1e89ac3b89a573f97742',
+};
+
 export function readFirebaseEnvConfig(
   env?: Record<string, string | undefined>
 ): FirebaseEnvConfig {
+  const isExplicitEnv = env !== undefined;
   const source =
     env ??
     ((typeof import.meta !== 'undefined'
@@ -97,7 +108,7 @@ export function readFirebaseEnvConfig(
       : undefined) ||
       {});
 
-  return {
+  const envConfig: FirebaseEnvConfig = {
     apiKey: (source.VITE_FIREBASE_API_KEY || '').trim(),
     authDomain: (source.VITE_FIREBASE_AUTH_DOMAIN || '').trim(),
     projectId: (source.VITE_FIREBASE_PROJECT_ID || '').trim(),
@@ -105,6 +116,12 @@ export function readFirebaseEnvConfig(
     messagingSenderId: (source.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim(),
     appId: (source.VITE_FIREBASE_APP_ID || '').trim(),
   };
+
+  if (isExplicitEnv || hasRequiredFirebaseConfig(envConfig)) {
+    return envConfig;
+  }
+
+  return DEFAULT_FIREBASE_CONFIG;
 }
 
 export function hasRequiredFirebaseConfig(config: FirebaseEnvConfig): boolean {
@@ -534,10 +551,21 @@ export async function linkAndSyncFamily(params: {
     };
   } catch (err) {
     console.warn('[SmartSync] Failed to link family code:', err);
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+    if (code.includes('permission-denied')) {
+      return {
+        ok: false,
+        error:
+          'تم رفض الصلاحية من Firestore. يرجى التأكد من تفعيل قواعد السماح لمسار families/{syncCode} في لوحة Firebase Console ثم إعادة المحاولة.',
+      };
+    }
     return {
       ok: false,
       error:
-        'تعذّر الاتصال بالسحابة حالياً. تأكد من الاتصال بالإنترنت ومن صلاحيات قواعد Firestore ثم حاول مجدداً.',
+        'تعذّر الاتصال بالسحابة حالياً. تأكد من الاتصال بالإنترنت ومن تفعيل Cloud Firestore في مشروع Firebase ثم حاول مجدداً.',
     };
   }
 }
