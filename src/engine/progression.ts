@@ -5,7 +5,9 @@ import {
   DecalId,
   GarageItem,
   HeroMission,
+  MotivationalRewardDef,
   ParentGateChallenge,
+  PurchasedCoupon,
   RoofItemId,
   ShasColorId,
   TireId,
@@ -42,12 +44,50 @@ export const GARAGE_ITEMS: GarageItem[] = [
   { id: 'roof-trophy', category: 'roof', name: 'كأس الذهبي', cost: 20, value: 'trophy' },
 ];
 
+export const DEFAULT_MOTIVATIONAL_REWARDS: MotivationalRewardDef[] = [
+  {
+    id: 'coupon-football',
+    title: 'مباراة كرة قدم مع بابا',
+    description: 'تحدي ممتع بالكرة مع بابا في الحوش أو الملعب',
+    cost: 12,
+    emoji: '⚽',
+  },
+  {
+    id: 'coupon-story',
+    title: 'اختيار قصة أو كرتون المساء',
+    description: 'أسامة يختار القصة أو الحلقة المفضلة قبل النوم',
+    cost: 10,
+    emoji: '📖',
+  },
+  {
+    id: 'coupon-park',
+    title: 'نزهة واللعب في الحديقة',
+    description: 'رحلة مرح وألعاب في الحديقة المفتوحة',
+    cost: 15,
+    emoji: '🌳',
+  },
+  {
+    id: 'coupon-icecream',
+    title: 'آيس كريم أو وجبة البطل',
+    description: 'اختيار الآيس كريم أو الوجبة المفضلة مكافأةً لك',
+    cost: 18,
+    emoji: '🍦',
+  },
+  {
+    id: 'coupon-drive',
+    title: 'جولة مميزة بالسيارة',
+    description: 'مشوار ممتع بالسيارة مع بابا وماما',
+    cost: 20,
+    emoji: '🚙',
+  },
+];
+
 export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'first-star',
-    title: 'نجمة البداية',
-    description: 'حصل أسامة على أول نجومه الذهبية',
-    icon: 'star',
+    title: 'أول عملة ذهبية',
+    description: 'أودع أسامة أول عملاته الذهبية داخل صندوق الكنز',
+    icon: 'coin',
   },
   {
     id: 'explore-scholar',
@@ -82,7 +122,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'champion-cup',
     title: 'كأس أسامة الذهبي',
-    description: 'جمع ٤٠ نجمة عبر جميع الأركان',
+    description: 'جمع ٤٠ عملة ذهبية في صندوق الكنز',
     icon: 'trophy',
   },
   {
@@ -90,6 +130,24 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     title: 'وسام بطل فلسطين',
     description: 'أكمل رحلة أسامة إلى فلسطين والقدس الشريف',
     icon: 'flag',
+  },
+  {
+    id: 'smart-saver',
+    title: 'المدخّر الذكي',
+    description: 'جمع العملات واشترى أول مكافأة من صندوق الكنز',
+    icon: 'saver',
+  },
+  {
+    id: 'letter-hunter',
+    title: 'صائد الحروف',
+    description: 'أتقن ٥ حروف في قطار الحروف السريع',
+    icon: 'letters',
+  },
+  {
+    id: 'alphabet-champion',
+    title: 'بطل الأبجدية',
+    description: 'أتقن جميع الحروف العربية الثمانية والعشرين!',
+    icon: 'letters',
   },
 ];
 
@@ -173,11 +231,17 @@ export function createInitialAppState(today: string = getTodayDateString()): App
       memory: { level: 1, streak: 0, misses: 0, completedCount: 0 },
       heart: { level: 1, streak: 0, misses: 0, completedCount: 0 },
       creative: { level: 1, streak: 0, misses: 0, completedCount: 0 },
+      letters: { level: 1, streak: 0, misses: 0, completedCount: 0 },
     },
     completedExploreIds: [],
     completedHeartIds: [],
+    masteredLetterIds: [],
     creativeDrawingsCount: 0,
     palestineTripsCompleted: 0,
+    savingsGoalId: 'coupon-football',
+    customRewards: [],
+    purchasedCoupons: [],
+    redeemedCouponsCount: 0,
     missions: DEFAULT_MISSIONS.map((m) => ({ ...m })),
     unlockedAchievements: [],
     settings: {
@@ -242,8 +306,194 @@ export function evaluateAchievements(state: AppState): string[] {
   if ((state.palestineTripsCompleted || 0) >= 1) {
     unlocked.add('palestine-hero');
   }
+  if (
+    (state.purchasedCoupons?.length || 0) >= 1 ||
+    (state.redeemedCouponsCount || 0) >= 1 ||
+    state.companion.unlockedIds.length > 5
+  ) {
+    unlocked.add('smart-saver');
+  }
+  if ((state.masteredLetterIds?.length || 0) >= 5) {
+    unlocked.add('letter-hunter');
+  }
+  if ((state.masteredLetterIds?.length || 0) >= 28) {
+    unlocked.add('alphabet-champion');
+  }
 
   return Array.from(unlocked);
+}
+
+export function getAllMotivationalRewards(state: AppState): MotivationalRewardDef[] {
+  return [...DEFAULT_MOTIVATIONAL_REWARDS, ...(state.customRewards || [])];
+}
+
+export interface SavingsGoalSummary {
+  id: string;
+  title: string;
+  cost: number;
+  kind: 'garage' | 'coupon';
+  emoji: string;
+  currentCoins: number;
+  remainingCoins: number;
+  progressPct: number;
+  readyToBuy: boolean;
+}
+
+export function getSavingsGoalSummary(state: AppState): SavingsGoalSummary | null {
+  const goalId = state.savingsGoalId;
+  if (!goalId) return null;
+
+  const coupon = getAllMotivationalRewards(state).find((r) => r.id === goalId);
+  if (coupon) {
+    const cost = Math.max(1, coupon.cost);
+    const current = Math.max(0, state.stars);
+    return {
+      id: coupon.id,
+      title: coupon.title,
+      cost,
+      kind: 'coupon',
+      emoji: coupon.emoji,
+      currentCoins: current,
+      remainingCoins: Math.max(0, cost - current),
+      progressPct: Math.min(100, Math.round((current / cost) * 100)),
+      readyToBuy: current >= cost,
+    };
+  }
+
+  const garage = GARAGE_ITEMS.find((g) => g.id === goalId);
+  if (garage) {
+    const cost = Math.max(1, garage.cost);
+    const current = Math.max(0, state.stars);
+    const emoji =
+      garage.category === 'vehicle'
+        ? garage.value === 'racecar'
+          ? '🏎️'
+          : '🚙'
+        : garage.category === 'roof'
+          ? garage.value === 'trophy'
+            ? '🏆'
+            : '⚽'
+          : garage.category === 'tire'
+            ? '🛞'
+            : '🎨';
+    return {
+      id: garage.id,
+      title: garage.name,
+      cost,
+      kind: 'garage',
+      emoji,
+      currentCoins: current,
+      remainingCoins: Math.max(0, cost - current),
+      progressPct: Math.min(100, Math.round((current / cost) * 100)),
+      readyToBuy: current >= cost,
+    };
+  }
+
+  return null;
+}
+
+export function setSavingsGoal(state: AppState, targetId: string | null): AppState {
+  return {
+    ...state,
+    savingsGoalId: targetId,
+  };
+}
+
+export function buyMotivationalCoupon(
+  state: AppState,
+  rewardId: string,
+  nowIso: string = new Date().toISOString()
+): {
+  state: AppState;
+  status: 'purchased' | 'insufficient_coins' | 'not_found';
+  coupon?: PurchasedCoupon;
+} {
+  const reward = getAllMotivationalRewards(state).find((r) => r.id === rewardId);
+  if (!reward) {
+    return { state, status: 'not_found' };
+  }
+  if (state.stars < reward.cost) {
+    return { state, status: 'insufficient_coins' };
+  }
+
+  const coupon: PurchasedCoupon = {
+    uid: `cpn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    rewardId: reward.id,
+    title: reward.title,
+    emoji: reward.emoji,
+    cost: reward.cost,
+    purchasedAt: nowIso,
+    redeemed: false,
+  };
+
+  const nextState: AppState = {
+    ...state,
+    stars: state.stars - reward.cost,
+    purchasedCoupons: [coupon, ...(state.purchasedCoupons || [])],
+    savingsGoalId: state.savingsGoalId === reward.id ? null : state.savingsGoalId,
+  };
+
+  return {
+    state: nextState,
+    status: 'purchased',
+    coupon,
+  };
+}
+
+export function redeemPurchasedCoupon(
+  state: AppState,
+  couponUid: string,
+  nowIso: string = new Date().toISOString()
+): { state: AppState; redeemed: boolean } {
+  const list = state.purchasedCoupons || [];
+  const target = list.find((c) => c.uid === couponUid);
+  if (!target || target.redeemed) {
+    return { state, redeemed: false };
+  }
+
+  return {
+    redeemed: true,
+    state: {
+      ...state,
+      redeemedCouponsCount: (state.redeemedCouponsCount || 0) + 1,
+      purchasedCoupons: list.map((c) =>
+        c.uid === couponUid ? { ...c, redeemed: true, redeemedAt: nowIso } : c
+      ),
+    },
+  };
+}
+
+export function addCustomMotivationalReward(
+  state: AppState,
+  title: string,
+  cost: number,
+  emoji: string = '🎁'
+): AppState {
+  const cleanTitle = title.trim();
+  const safeCost = Math.max(1, Math.min(200, Math.round(cost)));
+  if (!cleanTitle) return state;
+
+  const item: MotivationalRewardDef = {
+    id: `custom_${Date.now().toString(36)}`,
+    title: cleanTitle,
+    description: 'مكافأة خاصة مضافة من بابا وماما',
+    cost: safeCost,
+    emoji: emoji || '🎁',
+    isCustom: true,
+  };
+
+  return {
+    ...state,
+    customRewards: [...(state.customRewards || []), item],
+  };
+}
+
+export function deleteCustomMotivationalReward(state: AppState, rewardId: string): AppState {
+  return {
+    ...state,
+    customRewards: (state.customRewards || []).filter((r) => r.id !== rewardId),
+    savingsGoalId: state.savingsGoalId === rewardId ? null : state.savingsGoalId,
+  };
 }
 
 export function unlockOrEquipGarageItem(
@@ -281,6 +531,8 @@ export function unlockOrEquipGarageItem(
       ...state,
       stars: nextStars,
       companion: nextCompanion,
+      savingsGoalId:
+        !alreadyUnlocked && state.savingsGoalId === item.id ? null : state.savingsGoalId,
     },
     status: alreadyUnlocked ? 'equipped' : 'unlocked',
   };

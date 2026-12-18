@@ -6,10 +6,12 @@ import {
   Clock,
   Cloud,
   CloudOff,
+  Gift,
   Loader2,
   Mic,
   Moon,
   Play,
+  Plus,
   RefreshCw,
   RotateCcw,
   Settings,
@@ -69,11 +71,14 @@ interface ParentSettingsModalProps {
   onToggleSfx: () => void;
   onResetTodayTimer: () => void;
   onTriggerSleepNow: () => void;
+  onAddCustomReward: (title: string, cost: number, emoji: string) => void;
+  onDeleteCustomReward: (rewardId: string) => void;
 }
 
 type ParentTab = 'general' | 'studio';
 
 const TIME_LIMITS = [5, 15, 20, 30];
+const REWARD_EMOJIS = ['🎁', '🍕', '🎠', '🎮', '🚲', '🏊'];
 
 const CROP_VIEWPORT_SIZE = 240;
 const EXPORT_SIZE = 256;
@@ -91,8 +96,14 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
   onToggleSfx,
   onResetTodayTimer,
   onTriggerSleepNow,
+  onAddCustomReward,
+  onDeleteCustomReward,
 }) => {
   const [activeTab, setActiveTab] = useState<ParentTab>('general');
+  const [rewardTitle, setRewardTitle] = useState('');
+  const [rewardCost, setRewardCost] = useState(15);
+  const [rewardEmoji, setRewardEmoji] = useState('🎁');
+  const [rewardFeedback, setRewardFeedback] = useState<string | null>(null);
 
   // Cloud Sync Form State
   const [syncInput, setSyncInput] = useState<string>(syncCode ?? '');
@@ -653,7 +664,7 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
                     <span>المزامنة بين الأجهزة (السحابة) ☁️</span>
                   </h4>
                   <p className="text-xs font-bold text-stone-500 leading-relaxed">
-                    أدخل رمزاً رقمياً موحداً (٤ إلى ٦ أرقام) لمزامنة نجوم أسامة وجوائزه وصورته وتسجيلات الأب تلقائياً بين جميع الأجهزة
+                    أدخل رمزاً رقمياً موحداً (٤ إلى ٦ أرقام) لمزامنة عملات أسامة الذهبية وجوائزه وصورته وتسجيلات الأب تلقائياً بين جميع الأجهزة
                   </p>
                 </div>
 
@@ -899,6 +910,126 @@ export const ParentSettingsModal: React.FC<ParentSettingsModalProps> = ({
 
             {/* Custom Adventure Car Photo Uploader & Cropper */}
             <CustomCarUploader companion={appState.companion} />
+
+            {/* Custom Motivational Real-Life Rewards Management */}
+            <div
+              className="clay-surface-warm p-4 space-y-3 border-2 border-emerald-200/80"
+              data-testid="parent-custom-rewards"
+            >
+              <div>
+                <h4 className="font-display text-base font-black text-stone-900 flex items-center gap-1.5">
+                  <Gift className="h-4 w-4 text-emerald-600" />
+                  <span>إدارة المكافآت التحفيزية الواقعية</span>
+                </h4>
+                <p className="text-xs font-bold text-stone-500">
+                  أضف مكافآت خاصة يشتريها أسامة بعملاته الذهبية من متجر الكنز
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap gap-1.5">
+                  {REWARD_EMOJIS.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setRewardEmoji(em)}
+                      aria-label={`أيقونة ${em}`}
+                      className={`h-10 w-10 rounded-xl text-xl flex items-center justify-center cursor-pointer transition-transform ${
+                        rewardEmoji === em
+                          ? 'bg-amber-400 ring-2 ring-amber-600 scale-105'
+                          : 'bg-white border border-stone-200'
+                      }`}
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={rewardTitle}
+                    onChange={(e) => {
+                      setRewardTitle(e.target.value);
+                      if (rewardFeedback) setRewardFeedback(null);
+                    }}
+                    placeholder="مثلاً: زيارة بيت الجدة أو لعبة جديدة"
+                    aria-label="اسم المكافأة التحفيزية"
+                    data-testid="custom-reward-title-input"
+                    className="clay-inset min-h-[46px] flex-1 px-3.5 py-2 text-sm font-bold text-stone-900 placeholder:text-stone-400 focus:outline-2 focus:outline-emerald-500"
+                  />
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <label className="text-xs font-extrabold text-stone-600 whitespace-nowrap">
+                      العملات:
+                    </label>
+                    <input
+                      type="number"
+                      min={5}
+                      max={100}
+                      step={5}
+                      value={rewardCost}
+                      onChange={(e) => setRewardCost(Math.max(1, Math.min(200, Number(e.target.value) || 5)))}
+                      aria-label="تكلفة المكافأة بالعملات"
+                      data-testid="custom-reward-cost-input"
+                      className="clay-inset min-h-[46px] w-20 px-2.5 py-2 text-center font-display text-base font-black text-amber-800 tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="add-custom-reward-btn"
+                  onClick={() => {
+                    const clean = rewardTitle.trim();
+                    if (!clean) {
+                      setRewardFeedback('اكتب اسم المكافأة أولاً');
+                      return;
+                    }
+                    onAddCustomReward(clean, rewardCost, rewardEmoji);
+                    setRewardTitle('');
+                    setRewardFeedback(`تمت إضافة «${clean}» إلى متجر المكافآت!`);
+                  }}
+                  className="clay-btn flex min-h-[46px] w-full items-center justify-center gap-1.5 bg-emerald-600 px-4 py-2 font-display text-sm font-black text-white cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>إضافة إلى متجر أسامة</span>
+                </button>
+
+                {rewardFeedback && (
+                  <p className="text-xs font-extrabold text-emerald-700">{rewardFeedback}</p>
+                )}
+
+                {(appState.customRewards || []).length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    {(appState.customRewards || []).map((r) => (
+                      <div
+                        key={r.id}
+                        className="flex items-center justify-between gap-2 rounded-2xl bg-white border border-stone-200 px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-lg shrink-0">{r.emoji}</span>
+                          <span className="font-display text-xs font-black text-stone-800 truncate">
+                            {r.title}
+                          </span>
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800 tabular-nums shrink-0">
+                            {r.cost} 🪙
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteCustomReward(r.id)}
+                          aria-label={`حذف مكافأة ${r.title}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
 
             {/* Daily Screen Time Selector */}
             <div>

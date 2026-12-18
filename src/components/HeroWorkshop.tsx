@@ -264,7 +264,7 @@ export const HeroWorkshop: React.FC<HeroWorkshopProps> = ({
         visible={celebrationStars !== null}
         starsEarned={celebrationStars ?? 0}
         title="أحسنت يا عبقري!"
-        subtitle="فزت بنجوم جديدة من ركن العبقري الصغير!"
+        subtitle="فزت بعملات ذهبية جديدة من ركن العبقري الصغير!"
         onContinue={() => {
           setCelebrationStars(null);
           setPuzzleIndex((i) => i + 1);

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2, Lock, Star, Volume2 } from 'lucide-react';
+import { CheckCircle2, Lock, Volume2 } from 'lucide-react';
 import { HeroMission } from '../engine/types';
 import { GameItemSVG } from './ShasGraphics';
+import { GoldCoinSVG } from './CoinChestGraphics';
 import { playAudio, playDadPraiseOrSpeak, playSound } from '../engine/audio';
 import { ParentGateModal } from './ParentGateModal';
 import { ConfettiBurst } from './ConfettiBurst';
@@ -26,7 +27,7 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
   useEffect(() => {
     void playAudio(
       'missions_intro',
-      'مهام البطل الحقيقي يا أسامة! أنجز أعمالك الجميلة في البيت ليفتح بابا وماما لك النجوم!',
+      'مهام البطل الحقيقي يا أسامة! أنجز أعمالك الجميلة في البيت ليفتح بابا وماما لك العملات الذهبية!',
       voiceEnabled
     );
   }, [voiceEnabled]);
@@ -68,7 +69,7 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
               مهام البطل الحقيقي
             </h2>
             <p className="text-sm font-bold text-stone-500">
-              أعمال رائعة في البيت تفتح نجومها ببوابة الأب
+              أعمال رائعة في البيت تفتح عملاتها الذهبية ببوابة الأب
             </p>
           </div>
         </div>
@@ -106,9 +107,9 @@ export const RealMissions: React.FC<RealMissionsProps> = ({
                 <h3 className="font-display text-lg font-black text-stone-900 truncate">
                   {mission.title}
                 </h3>
-                <div className="mt-1 flex items-center gap-1.5 text-amber-600 font-bold text-sm">
-                  <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
-                  <span className="tabular-nums">+{mission.stars} نجوم</span>
+                <div className="mt-1 flex items-center gap-1.5 text-amber-700 font-bold text-sm">
+                  <GoldCoinSVG className="h-5 w-5" />
+                  <span className="tabular-nums">+{mission.stars} عملات ذهبية</span>
                 </div>
               </div>
             </div>

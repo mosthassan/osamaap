@@ -1,6 +1,7 @@
 export type AppView =
   | 'home'
   | 'palestine'
+  | 'letters'
   | 'explore'
   | 'genius'
   | 'memory'
@@ -58,7 +59,27 @@ export interface AchievementDef {
   id: string;
   title: string;
   description: string;
-  icon: 'trophy' | 'star' | 'shas' | 'brain' | 'compass' | 'heart' | 'palette' | 'flag';
+  icon: 'trophy' | 'star' | 'shas' | 'brain' | 'compass' | 'heart' | 'palette' | 'flag' | 'coin' | 'saver' | 'letters';
+}
+
+export interface MotivationalRewardDef {
+  id: string;
+  title: string;
+  description: string;
+  cost: number;
+  emoji: string;
+  isCustom?: boolean;
+}
+
+export interface PurchasedCoupon {
+  uid: string;
+  rewardId: string;
+  title: string;
+  emoji: string;
+  cost: number;
+  purchasedAt: string;
+  redeemed: boolean;
+  redeemedAt?: string;
 }
 
 export interface ParentSettings {
@@ -78,11 +99,17 @@ export interface AppState {
     memory: AdaptiveProgress;
     heart: AdaptiveProgress;
     creative: AdaptiveProgress;
+    letters: AdaptiveProgress;
   };
   completedExploreIds: string[];
   completedHeartIds: string[];
+  masteredLetterIds: string[];
   creativeDrawingsCount: number;
   palestineTripsCompleted: number;
+  savingsGoalId: string | null;
+  customRewards: MotivationalRewardDef[];
+  purchasedCoupons: PurchasedCoupon[];
+  redeemedCouponsCount: number;
   missions: HeroMission[];
   unlockedAchievements: string[];
   settings: ParentSettings;
@@ -248,6 +275,53 @@ export interface AudioManifestItem {
   category: string;
   text: string;
 }
+
+export interface AlphabetWagonDef {
+  id: string;
+  title: string;
+  subtitle: string;
+  themeColor: string;
+  accentHex: string;
+  emoji: string;
+  letterIds: string[];
+}
+
+export interface AlphabetQuizOption {
+  id: string;
+  word: string;
+  emoji: string;
+  icon?: GameItemIcon;
+  isCorrect: boolean;
+}
+
+export interface AlphabetLetterDef {
+  id: string;
+  order: number;
+  wagonId: string;
+  char: string;
+  displayForm: string;
+  name: string;
+  harakat: {
+    fatha: { form: string; speak: string };
+    damma: { form: string; speak: string };
+    kasra: { form: string; speak: string };
+  };
+  exampleWord: string;
+  exampleEmoji: string;
+  visualIcon?: GameItemIcon;
+  storyMnemonic: string;
+  traceHint: string;
+  similarChars: [string, string];
+  quizOptions: AlphabetQuizOption[];
+}
+
+export interface AlphabetHuntTile {
+  uid: string;
+  char: string;
+  isTarget: boolean;
+  found: boolean;
+}
+
 
 export interface ParentGateChallenge {
   a: number;

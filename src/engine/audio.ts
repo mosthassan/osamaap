@@ -4,8 +4,11 @@ export type SoundEffectType =
   | 'engine'
   | 'horn'
   | 'whistle'
+  | 'train_whistle'
   | 'kick'
   | 'chime'
+  | 'coin_drop'
+  | 'chest_open'
   | 'error'
   | 'fanfare'
   | 'stamp'
@@ -159,6 +162,50 @@ export function playSound(type: SoundEffectType, enabled: boolean = true): void 
       return;
     }
 
+    if (type === 'train_whistle') {
+      // Warm steam-train express double whistle ("توووت-توووت!")
+      const blasts = [
+        { offset: 0, dur: 0.2 },
+        { offset: 0.27, dur: 0.32 },
+      ];
+      blasts.forEach(({ offset, dur }) => {
+        const start = now + offset;
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const osc3 = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc1.type = 'triangle';
+        osc2.type = 'sawtooth';
+        osc3.type = 'sine';
+        osc1.frequency.setValueAtTime(349.23, start);
+        osc2.frequency.setValueAtTime(440.0, start);
+        osc3.frequency.setValueAtTime(523.25, start);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1150, start);
+
+        gain.gain.setValueAtTime(0.01, start);
+        gain.gain.linearRampToValueAtTime(0.18, start + 0.03);
+        gain.gain.setValueAtTime(0.16, start + dur - 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        osc3.connect(filter);
+        filter.connect(gain).connect(ctx.destination);
+
+        osc1.start(start);
+        osc2.start(start);
+        osc3.start(start);
+        osc1.stop(start + dur + 0.02);
+        osc2.stop(start + dur + 0.02);
+        osc3.stop(start + dur + 0.02);
+      });
+      return;
+    }
+
     if (type === 'chime') {
       const notes = [523.25, 659.25, 783.99];
       notes.forEach((freq, idx) => {
@@ -172,6 +219,51 @@ export function playSound(type: SoundEffectType, enabled: boolean = true): void 
         osc.connect(gain).connect(ctx.destination);
         osc.start(start);
         osc.stop(start + 0.34);
+      });
+      return;
+    }
+
+    if (type === 'coin_drop') {
+      // Crisp double metallic gold coin clink inside chest ("تشينغ-تشينغ!")
+      const clinks = [
+        { delay: 0, f1: 1318.5, f2: 1975.5 },
+        { delay: 0.085, f1: 1567.98, f2: 2349.32 },
+      ];
+      clinks.forEach(({ delay, f1, f2 }) => {
+        const start = now + delay;
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc1.type = 'sine';
+        osc2.type = 'triangle';
+        osc1.frequency.setValueAtTime(f1, start);
+        osc2.frequency.setValueAtTime(f2, start);
+        gain.gain.setValueAtTime(0.24, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(ctx.destination);
+        osc1.start(start);
+        osc2.start(start);
+        osc1.stop(start + 0.3);
+        osc2.stop(start + 0.3);
+      });
+      return;
+    }
+
+    if (type === 'chest_open') {
+      const notes = [392.0, 493.88, 587.33, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const start = now + idx * 0.07;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.2, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.38);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.4);
       });
       return;
     }

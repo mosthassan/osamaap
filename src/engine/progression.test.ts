@@ -3,12 +3,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  addCustomMotivationalReward,
+  buyMotivationalCoupon,
   computeNextAdaptiveProgress,
   createInitialAppState,
   createParentGateChallenge,
   DEFAULT_MISSIONS,
+  deleteCustomMotivationalReward,
   evaluateAchievements,
+  getSavingsGoalSummary,
+  redeemPurchasedCoupon,
   resetDailyRollover,
+  setSavingsGoal,
   tickDailyUsage,
   unlockOrEquipGarageItem,
   verifyParentGateAnswer,
@@ -39,6 +45,12 @@ import {
   readFirebaseEnvConfig,
 } from './firebase';
 import { mergeAppState } from './storage';
+import {
+  ALPHABET_LETTERS,
+  ALPHABET_WAGONS,
+  buildLetterHuntRound,
+  getWagonLetters,
+} from './alphabet';
 
 test('initial state is personalized for Osama with 6-pillar progress', () => {
   const state = createInitialAppState('2026-12-12');
@@ -350,5 +362,134 @@ test('Palestine road trip biomes, gates, collectibles, flag coloring, and achiev
   assert.ok(carRect.drawX + carRect.drawW >= 399.999);
   assert.ok(carRect.drawY + carRect.drawH >= 239.999);
 });
+
+test('1:1 star-to-coin migration, smart savings goal, coupons, and parent custom rewards work cleanly', () => {
+  // 1:1 migration preserves legacy saved star balance as coins seamlessly
+  const migrated = mergeAppState({ stars: 27, totalStarsEarned: 35 }, '2026-12-18');
+  assert.equal(migrated.stars, 27);
+  assert.equal(migrated.totalStarsEarned, 35);
+  assert.equal(migrated.savingsGoalId, 'coupon-football');
+
+  // Smart savings goal calculation & switching
+  const goal1 = getSavingsGoalSummary(migrated);
+  assert.ok(goal1);
+  assert.equal(goal1!.id, 'coupon-football');
+  assert.equal(goal1!.readyToBuy, true);
+
+  const garageGoalState = setSavingsGoal(migrated, 'vehicle-racecar');
+  const garageGoal = getSavingsGoalSummary(garageGoalState);
+  assert.equal(garageGoal?.id, 'vehicle-racecar');
+  assert.equal(garageGoal?.kind, 'garage');
+
+  // Add & delete custom parent motivational reward
+  const withCustom = addCustomMotivationalReward(migrated, 'رحلة للدراجة', 15, '🚲');
+  assert.equal(withCustom.customRewards.length, 1);
+  const customId = withCustom.customRewards[0].id;
+
+  // Buy custom coupon -> deducts coins & unlocks smart-saver achievement
+  const buyRes = buyMotivationalCoupon(withCustom, customId, '2026-12-18T10:00:00Z');
+  assert.equal(buyRes.status, 'purchased');
+  assert.equal(buyRes.state.stars, 12);
+  assert.equal(buyRes.state.purchasedCoupons.length, 1);
+  assert.ok(evaluateAchievements(buyRes.state).includes('smart-saver'));
+
+  // Redeem coupon via parent gate
+  const couponUid = buyRes.coupon!.uid;
+  const redeemRes = redeemPurchasedCoupon(buyRes.state, couponUid, '2026-12-18T11:00:00Z');
+  assert.equal(redeemRes.redeemed, true);
+  assert.equal(redeemRes.state.redeemedCouponsCount, 1);
+  assert.equal(redeemRes.state.purchasedCoupons[0].redeemed, true);
+
+  // Insufficient coins check (12 coins remaining, coupon-drive costs 20)
+  const failBuy = buyMotivationalCoupon(redeemRes.state, 'coupon-drive');
+  assert.equal(failBuy.status, 'insufficient_coins');
+
+  // Delete custom reward cleanly clears savingsGoalId if targeted
+  const targeted = setSavingsGoal(withCustom, customId);
+  const afterDelete = deleteCustomMotivationalReward(targeted, customId);
+  assert.equal(afterDelete.customRewards.length, 0);
+  assert.equal(afterDelete.savingsGoalId, null);
+
+  // Verify manifest covers all coin & savings audio IDs
+  const manifestPath = path.resolve(process.cwd(), 'public/audio/manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as { id: string }[];
+  const ids = new Set(manifest.map((m) => m.id));
+  for (const id of [
+    'coin_drop_prompt',
+    'coin_drop_saved',
+    'savings_goal_ready',
+    'coupon_bought',
+    'coupon_redeemed',
+  ]) {
+    assert.ok(ids.has(id), `Missing coin/shop audio ID: ${id}`);
+  }
+});
+
+test('Alphabet Train covers all 28 Arabic letters across 7 wagons with valid stages, achievements, and audio manifest', () => {
+  assert.equal(ALPHABET_WAGONS.length, 7);
+  assert.equal(ALPHABET_LETTERS.length, 28);
+
+  const uniqueIds = new Set(ALPHABET_LETTERS.map((l) => l.id));
+  const uniqueChars = new Set(ALPHABET_LETTERS.map((l) => l.char));
+  assert.equal(uniqueIds.size, 28);
+  assert.equal(uniqueChars.size, 28);
+
+  // Every wagon has 4 valid letters covering all 28 uniquely
+  const wagonCoveredIds = new Set<string>();
+  for (const wagon of ALPHABET_WAGONS) {
+    const letters = getWagonLetters(wagon.id);
+    assert.equal(letters.length, 4);
+    for (const l of letters) {
+      wagonCoveredIds.add(l.id);
+    }
+  }
+  assert.equal(wagonCoveredIds.size, 28);
+
+  for (const letter of ALPHABET_LETTERS) {
+    assert.ok(letter.storyMnemonic.trim().length > 10);
+    assert.ok(letter.traceHint.trim().length > 10);
+    assert.equal(letter.similarChars.length, 2);
+    assert.equal(letter.quizOptions.length, 3);
+    assert.equal(letter.quizOptions.filter((o) => o.isCorrect).length, 1);
+
+    const hunt = buildLetterHuntRound(letter, () => 0.35);
+    assert.equal(hunt.length, 9);
+    assert.equal(hunt.filter((t) => t.isTarget).length, 3);
+    assert.equal(hunt.filter((t) => !t.isTarget).length, 6);
+  }
+
+  // Merge state preserves masteredLetterIds and progress.letters
+  const initial = createInitialAppState('2026-12-18');
+  assert.deepEqual(initial.masteredLetterIds, []);
+  assert.ok(initial.progress.letters);
+
+  const fiveLetters = ALPHABET_LETTERS.slice(0, 5).map((l) => l.id);
+  const state5 = mergeAppState({ masteredLetterIds: fiveLetters }, '2026-12-18');
+  assert.ok(evaluateAchievements(state5).includes('letter-hunter'));
+  assert.equal(evaluateAchievements(state5).includes('alphabet-champion'), false);
+
+  const all28 = ALPHABET_LETTERS.map((l) => l.id);
+  const state28 = mergeAppState({ masteredLetterIds: all28 }, '2026-12-18');
+  assert.ok(evaluateAchievements(state28).includes('alphabet-champion'));
+
+  // Manifest covers all 28 letters and stage prompts
+  const manifestPath = path.resolve(process.cwd(), 'public/audio/manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as { id: string }[];
+  const ids = new Set(manifest.map((m) => m.id));
+  for (const id of [
+    'pillar_letters',
+    'letters_intro',
+    'letters_stage_trace',
+    'letters_stage_quiz',
+    'letters_stage_hunt',
+    'letters_win',
+  ]) {
+    assert.ok(ids.has(id), `Missing alphabet audio ID: ${id}`);
+  }
+  for (const letter of ALPHABET_LETTERS) {
+    assert.ok(ids.has(letter.id), `Missing audio clip for letter ${letter.id}`);
+  }
+});
+
 
 

@@ -11,15 +11,20 @@ import {
   Palette,
   Settings,
   Sparkles,
-  Star,
   Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import {
   ACHIEVEMENTS,
+  addCustomMotivationalReward,
+  buyMotivationalCoupon,
   computeNextAdaptiveProgress,
+  deleteCustomMotivationalReward,
   evaluateAchievements,
+  getSavingsGoalSummary,
+  redeemPurchasedCoupon,
+  setSavingsGoal,
   tickDailyUsage,
   unlockOrEquipGarageItem,
 } from './engine/progression';
@@ -51,6 +56,8 @@ import {
 } from './engine/audio';
 import { GameItemSVG } from './components/ShasGraphics';
 import { OsamaHeroAvatar } from './components/OsamaHeroAvatar';
+import { GoldCoinSVG } from './components/CoinChestGraphics';
+import { RewardWalletProvider } from './engine/walletContext';
 import { MemoryArena } from './components/MemoryArena';
 import { HeroWorkshop } from './components/HeroWorkshop';
 import { WhyRoad } from './components/WhyRoad';
@@ -59,6 +66,8 @@ import { CreativeStudio } from './components/CreativeStudio';
 import { RealMissions } from './components/RealMissions';
 import { HeroesGarage } from './components/HeroesGarage';
 import { PalestineRoadTrip } from './components/PalestineRoadTrip';
+import { AlphabetTrain } from './components/AlphabetTrain';
+import { AlphabetPillarTrainSVG } from './components/TrainGraphics';
 import { ParentGateModal } from './components/ParentGateModal';
 import { ParentSettingsModal } from './components/ParentSettingsModal';
 import { SleepModeOverlay } from './components/SleepModeOverlay';
@@ -67,7 +76,7 @@ import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallBanne
 const COMPANION_PHRASES = [
   { id: 'welcome_main', text: 'أهلاً يا أسامة البطل! هيا نلعب ونتعلم في جزيرة المغامرات!' },
   { id: 'welcome_ready', text: 'سيارتك جاهزة يا أسامة! أي ركن سنستكشف الآن؟' },
-  { id: 'welcome_smart', text: 'أنت ذكي ومبدع يا أسامة! اجمع النجوم لتفتح الكنوز!' },
+  { id: 'welcome_smart', text: 'أنت ذكي ومبدع يا أسامة! اجمع العملات الذهبية لتفتح الكنوز والمكافآت!' },
   { id: 'welcome_creative', text: 'هل جربت الرسم في ركن الإبداع أو تحدي الذاكرة؟' },
   { id: 'welcome_manners', text: 'الأبطال يحبون العلم والأخلاق الجميلة ومساعدة بابا وماما!' },
 ];
@@ -314,6 +323,23 @@ export default function App() {
     }));
   };
 
+  const handleLetterMastered = (letterId: string, coinsEarned: number) => {
+    awardAndTrack(coinsEarned, (prev) => {
+      const current = prev.masteredLetterIds || [];
+      const masteredLetterIds = current.includes(letterId)
+        ? current
+        : [...current, letterId];
+      return {
+        ...prev,
+        masteredLetterIds,
+        progress: {
+          ...prev.progress,
+          letters: computeNextAdaptiveProgress(prev.progress.letters, true),
+        },
+      };
+    });
+  };
+
   const handleSelectGarageItem = (itemId: string) => {
     const result = unlockOrEquipGarageItem(appState, itemId);
     if (result.status === 'unlocked' || result.status === 'equipped') {
@@ -324,6 +350,42 @@ export default function App() {
     }
     return result.status;
   };
+
+  const handleBuyCoupon = (rewardId: string) => {
+    const result = buyMotivationalCoupon(appState, rewardId);
+    if (result.status === 'purchased') {
+      setAppState({
+        ...result.state,
+        unlockedAchievements: evaluateAchievements(result.state),
+      });
+    }
+    return result.status;
+  };
+
+  const handleRedeemCoupon = (couponUid: string) => {
+    const result = redeemPurchasedCoupon(appState, couponUid);
+    if (result.redeemed) {
+      setAppState({
+        ...result.state,
+        unlockedAchievements: evaluateAchievements(result.state),
+      });
+    }
+    return result.redeemed;
+  };
+
+  const handleSetSavingsGoal = (targetId: string | null) => {
+    setAppState((prev) => setSavingsGoal(prev, targetId));
+  };
+
+  const handleAddCustomReward = (title: string, cost: number, emoji: string) => {
+    setAppState((prev) => addCustomMotivationalReward(prev, title, cost, emoji));
+  };
+
+  const handleDeleteCustomReward = (rewardId: string) => {
+    setAppState((prev) => deleteCustomMotivationalReward(prev, rewardId));
+  };
+
+  const savingsGoal = getSavingsGoalSummary(appState);
 
   const toggleVoiceQuick = () => {
     setAppState((prev) => {
@@ -411,7 +473,7 @@ export default function App() {
       title: 'ركن الإبداع',
       subtitle: `${appState.creativeDrawingsCount} لوحة فنية`,
       voiceIntroAudioId: 'pillar_creative',
-      voiceIntro: 'ركن الإبداع والتلوين! ارسم بألوانك الجميلة وأختامك الممتعة واربح نجوماً!',
+      voiceIntro: 'ركن الإبداع والتلوين! ارسم بألوانك الجميلة وأختامك الممتعة واربح عملات ذهبية!',
       icon: 'palette',
       ctaLabel: 'ارسم ولون',
       cardBg: 'from-violet-50/95 via-white to-fuchsia-50/60',
@@ -433,7 +495,15 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FBF8F3] text-stone-900 pb-24 lg:pb-10">
+    <RewardWalletProvider
+      value={{
+        coins: appState.stars,
+        savingsGoal,
+        voiceEnabled: appState.settings.voiceEnabled,
+        sfxEnabled: appState.settings.sfxEnabled,
+      }}
+    >
+      <div className="min-h-screen bg-[#FBF8F3] text-stone-900 pb-24 lg:pb-10">
       {/* Compact Sticky Top Bar */}
       <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-[#FBF8F3]/92 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
@@ -465,11 +535,12 @@ export default function App() {
 
           {/* Zone 2: Desktop Single-Line Navigation Links */}
           <nav
-            className="hidden lg:flex items-center gap-4 text-sm font-extrabold text-stone-600"
+            className="hidden lg:flex items-center gap-3 xl:gap-4 text-sm font-extrabold text-stone-600"
             aria-label="التنقل الرئيسي"
           >
             {[
               { id: 'home', label: 'الرئيسية' },
+              { id: 'letters', label: 'الحروف' },
               { id: 'palestine', label: 'رحلة فلسطين' },
               { id: 'explore', label: 'الاستكشاف' },
               { id: 'genius', label: 'العبقري' },
@@ -494,15 +565,16 @@ export default function App() {
             ))}
           </nav>
 
-          {/* Zone 3: Stars + Treasure Quick Button + Voice + Install + Parent Gate */}
+          {/* Zone 3: Gold Coins + Treasure Quick Button + Voice + Install + Parent Gate */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => navigateTo('treasure')}
-              aria-label={`كنز الأبطال - عدد النجوم ${appState.stars}`}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-amber-100/80 px-2.5 py-1 text-amber-800 font-display font-black tabular-nums hover:bg-amber-200 cursor-pointer"
+              aria-label={`صندوق الكنز - عدد العملات الذهبية ${appState.stars}`}
+              data-testid="coin-wallet-btn"
+              className="flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-amber-100/85 px-2.5 py-1 text-amber-800 font-display font-black tabular-nums hover:bg-amber-200 cursor-pointer"
             >
-              <Star className="h-5 w-5 fill-amber-400 text-amber-500" />
+              <GoldCoinSVG className="h-6 w-6 shrink-0" />
               <span data-testid="star-count" className="text-base sm:text-lg">
                 {appState.stars}
               </span>
@@ -631,6 +703,35 @@ export default function App() {
                     </div>
                   </div>
 
+                  {/* Smart Savings Goal Progress Strip */}
+                  {savingsGoal && (
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('treasure')}
+                      data-testid="home-savings-goal-strip"
+                      className="w-full rounded-2xl border border-amber-300/80 bg-amber-50/85 px-3.5 py-2.5 text-right space-y-1.5 hover:bg-amber-100/70 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-stone-800">
+                        <span className="truncate">
+                          🎯 صندوق الادخار: {savingsGoal.emoji} {savingsGoal.title}
+                        </span>
+                        <span className="tabular-nums text-amber-800 shrink-0">
+                          {savingsGoal.readyToBuy
+                            ? 'جاهز للشراء! 🎉'
+                            : `${savingsGoal.currentCoins} / ${savingsGoal.cost} 🪙`}
+                        </span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-white p-0.5 shadow-inner">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            savingsGoal.readyToBuy ? 'bg-emerald-500' : 'bg-amber-400'
+                          }`}
+                          style={{ width: `${savingsGoal.progressPct}%` }}
+                        />
+                      </div>
+                    </button>
+                  )}
+
                   {/* Primary Treasure & Cheer Actions */}
                   <div className="flex flex-wrap gap-3">
                     <button
@@ -640,7 +741,7 @@ export default function App() {
                     >
                       <Trophy className="h-5 w-5" />
                       <span>
-                        كنز الأبطال ({appState.unlockedAchievements.length}/{ACHIEVEMENTS.length})
+                        صندوق الكنز والمتجر ({appState.unlockedAchievements.length}/{ACHIEVEMENTS.length})
                       </span>
                     </button>
 
@@ -751,6 +852,69 @@ export default function App() {
                 </div>
               </motion.article>
 
+              {/* Featured Educational Adventure: Alphabet Express Train (28 Arabic Letters) */}
+              <motion.article
+                whileHover={{ y: -3 }}
+                className="clay-card mb-5 overflow-hidden bg-gradient-to-l from-sky-50 via-[#FFFDF7] to-amber-50/90 border-2 border-sky-300/85 p-5 sm:p-6"
+              >
+                <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                  <div className="flex items-center gap-4 text-right w-full md:w-auto">
+                    <div className="flex h-20 w-24 sm:h-24 sm:w-28 shrink-0 flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-sky-500 to-indigo-600 p-2 text-white shadow-md">
+                      <AlphabetPillarTrainSVG className="w-20 h-14" />
+                      <span className="mt-0.5 text-[11px] font-black text-amber-200 tabular-nums">
+                        {appState.masteredLetterIds?.length ?? 0} / ٢٨ حرفاً
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-sky-600 px-2.5 py-0.5 text-[11px] font-black text-white">
+                          <Sparkles className="h-3 w-3" />
+                          <span>مهارة جديدة · أ ب ت</span>
+                        </span>
+                        {(appState.masteredLetterIds?.length ?? 0) > 0 && (
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-black text-emerald-800 tabular-nums">
+                            أتقنت {appState.masteredLetterIds.length} حرفاً ✓
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="font-display text-xl sm:text-2xl font-black text-stone-900">
+                        قطار الحروف السريع
+                      </h2>
+                      <p className="text-xs sm:text-sm font-bold text-stone-600">
+                        تعلّم الحروف العربية الـ ٢٨ بالقصة والحركات والتخطيط بالإصبع وصيد الكنز!
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 w-full md:w-auto shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void playAudio(
+                          'pillar_letters',
+                          'قطار الحروف السريع! تعلّم الحروف العربية الثمانية والعشرين بالصوت والرسم وصيد الكنز!',
+                          true
+                        )
+                      }
+                      aria-label="استمع لوصف قطار الحروف السريع"
+                      className="flex min-h-[54px] min-w-[54px] items-center justify-center rounded-full bg-white text-sky-700 shadow-sm hover:bg-sky-50 cursor-pointer shrink-0"
+                    >
+                      <Volume2 className="h-6 w-6" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('letters')}
+                      data-testid="enter-alphabet-train-btn"
+                      className="clay-btn flex min-h-[58px] flex-1 md:flex-none items-center justify-center gap-2 bg-sky-600 px-6 py-3 font-display text-base sm:text-lg font-black text-white cursor-pointer whitespace-nowrap"
+                    >
+                      <span>اركب القطار! 🚂</span>
+                    </button>
+                  </div>
+                </div>
+              </motion.article>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 {pillars.map((pillar) => (
                   <motion.article
@@ -796,6 +960,16 @@ export default function App() {
               </div>
             </section>
           </div>
+        )}
+
+        {view === 'letters' && (
+          <AlphabetTrain
+            masteredLetterIds={appState.masteredLetterIds || []}
+            level={appState.progress.letters?.level ?? 1}
+            voiceEnabled={appState.settings.voiceEnabled}
+            sfxEnabled={appState.settings.sfxEnabled}
+            onMasterLetter={handleLetterMastered}
+          />
         )}
 
         {view === 'palestine' && (
@@ -865,12 +1039,13 @@ export default function App() {
 
         {view === 'treasure' && (
           <HeroesGarage
-            stars={appState.stars}
-            companion={appState.companion}
-            unlockedAchievements={appState.unlockedAchievements}
+            appState={appState}
             voiceEnabled={appState.settings.voiceEnabled}
             sfxEnabled={appState.settings.sfxEnabled}
             onSelectGarageItem={handleSelectGarageItem}
+            onBuyCoupon={handleBuyCoupon}
+            onRedeemCoupon={handleRedeemCoupon}
+            onSetSavingsGoal={handleSetSavingsGoal}
           />
         )}
       </main>
@@ -989,7 +1164,10 @@ export default function App() {
             sleepLocked: true,
           }));
         }}
+        onAddCustomReward={handleAddCustomReward}
+        onDeleteCustomReward={handleDeleteCustomReward}
       />
-    </div>
+      </div>
+    </RewardWalletProvider>
   );
 }

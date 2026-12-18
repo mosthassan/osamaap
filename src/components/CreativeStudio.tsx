@@ -399,7 +399,7 @@ export const CreativeStudio: React.FC<CreativeStudioProps> = ({
         visible={celebrationStars !== null}
         starsEarned={celebrationStars ?? 0}
         title="يا لك من فنان مبدع!"
-        subtitle="لوحتك جميلة جداً يا أسامة، كسبت نجوماً!"
+        subtitle="لوحتك جميلة جداً يا أسامة، كسبت عملات ذهبية!"
         onContinue={() => {
           setCelebrationStars(null);
           initWhiteCanvas();

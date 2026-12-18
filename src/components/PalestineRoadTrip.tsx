@@ -9,7 +9,6 @@ import {
   Home,
   RotateCcw,
   Sparkles,
-  Star,
   Volume2,
   X,
 } from 'lucide-react';
@@ -35,6 +34,7 @@ import {
 import { playAudio, playDadPraiseOrSpeak, playSound, stopAllAudio } from '../engine/audio';
 import { ConfettiBurst } from './ConfettiBurst';
 import { CustomCarUploader } from './CustomCarUploader';
+import { GoldCoinSVG } from './CoinChestGraphics';
 import { OsamaHeroAvatar } from './OsamaHeroAvatar';
 
 interface PalestineRoadTripProps {
@@ -688,11 +688,11 @@ export const PalestineRoadTrip: React.FC<PalestineRoadTripProps> = ({
           });
         }
 
-        // Check collectible star auto-pickup by car
+        // Check collectible gold coin auto-pickup by car
         for (const item of collectiblesRef.current) {
           if (!item.collected && Math.abs(item.progress - progressRef.current) < 2.2) {
             item.collected = true;
-            playSound('chime', sfxEnabled);
+            playSound('coin_drop', sfxEnabled);
             setRoadStarsCollected((c) => c + 1);
             onCollectRoadStar();
             const carScreenX = Math.max(84, viewW * 0.24);
@@ -702,7 +702,7 @@ export const PalestineRoadTrip: React.FC<PalestineRoadTripProps> = ({
               y: roadTopY - 46,
               vy: -44,
               alpha: 1,
-              text: '+1 ★',
+              text: '+1 🪙',
             });
           }
         }
@@ -947,11 +947,21 @@ export const PalestineRoadTrip: React.FC<PalestineRoadTripProps> = ({
         ctx.save();
         if (item.kind === 'star') {
           ctx.fillStyle = '#FACC15';
-          ctx.strokeStyle = '#B45309';
-          ctx.lineWidth = 2;
-          drawStarShape(ix, iy, 16, 8, now * 0.002);
+          ctx.strokeStyle = '#92400E';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(ix, iy, 15, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
+
+          ctx.fillStyle = '#FEF08A';
+          ctx.beginPath();
+          ctx.arc(ix, iy, 10, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#B45309';
+          drawStarShape(ix, iy, 6.5, 3, now * 0.002);
+          ctx.fill();
         } else {
           ctx.fillStyle = '#EF4444';
           ctx.strokeStyle = '#991B1B';
@@ -1173,7 +1183,7 @@ export const PalestineRoadTrip: React.FC<PalestineRoadTripProps> = ({
     playSound('fanfare', sfxEnabled);
     void playDadPraiseOrSpeak(
       'palestine_gate5_win',
-      'مبروك يا بطل فلسطين! لقد أتممت الرحلة بنجاح وحصلت على وسام بطل فلسطين وعشرين نجمة ذهبية!',
+      'مبروك يا بطل فلسطين! لقد أتممت الرحلة بنجاح وحصلت على وسام بطل فلسطين وعشرين عملة ذهبية!',
       voiceEnabled
     );
     onCompleteTrip(PALESTINE_TRIP_REWARD_STARS);
@@ -1226,7 +1236,7 @@ export const PalestineRoadTrip: React.FC<PalestineRoadTripProps> = ({
         visible={celebrateBurst}
         starsEarned={PALESTINE_TRIP_REWARD_STARS}
         title="مبروك يا بطل فلسطين! 🇵🇸"
-        subtitle="حصلت على وسام بطل فلسطين وعشرين نجمة ذهبية!"
+        subtitle="حصلت على وسام بطل فلسطين وعشرين عملة ذهبية!"
         onContinue={() => setCelebrateBurst(false)}
       />
 
@@ -1259,8 +1269,8 @@ export const PalestineRoadTrip: React.FC<PalestineRoadTripProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="clay-inset flex min-h-[44px] items-center gap-1.5 px-3 py-1 font-display text-sm font-black text-amber-700 tabular-nums">
-              <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+            <span className="clay-inset flex min-h-[44px] items-center gap-1.5 px-3 py-1 font-display text-sm font-black text-amber-800 tabular-nums">
+              <GoldCoinSVG className="h-5 w-5" />
               <span>+{roadStarsCollected}</span>
             </span>
 
@@ -1336,7 +1346,7 @@ export const PalestineRoadTrip: React.FC<PalestineRoadTripProps> = ({
           {phase === 'ready' && (
             <div className="pointer-events-none absolute inset-x-3 top-3 flex justify-center">
               <div className="rounded-2xl bg-white/92 px-4 py-2 text-center font-display text-xs sm:text-sm font-black text-stone-900 shadow-md border border-amber-200">
-                اضغط باستمرار على دواسة البنزين ⛽ لتنطلق نحو القدس وتجمع النجوم!
+                اضغط باستمرار على دواسة البنزين ⛽ لتنطلق نحو القدس وتجمع العملات الذهبية!
               </div>
             </div>
           )}
@@ -1809,7 +1819,7 @@ export const PalestineRoadTrip: React.FC<PalestineRoadTripProps> = ({
                 </p>
                 <p className="flex items-center gap-1 text-sm font-black text-amber-700">
                   <Sparkles className="h-4 w-4" />
-                  <span>+{PALESTINE_TRIP_REWARD_STARS} نجمة ذهبية لأسامة!</span>
+                  <span>+{PALESTINE_TRIP_REWARD_STARS} عملة ذهبية لأسامة!</span>
                 </p>
               </div>
             </div>
@@ -1821,8 +1831,8 @@ export const PalestineRoadTrip: React.FC<PalestineRoadTripProps> = ({
                 data-testid="claim-palestine-reward-btn"
                 className="clay-btn flex min-h-[60px] w-full items-center justify-center gap-2 bg-amber-400 px-5 py-3 font-display text-xl font-black text-stone-950 cursor-pointer"
               >
-                <Star className="h-6 w-6 fill-stone-950" />
-                <span>استلام الوسام والنجوم (+20 ★)</span>
+                <GoldCoinSVG className="h-7 w-7" />
+                <span>استلام الوسام والعملات (+20 🪙)</span>
               </button>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

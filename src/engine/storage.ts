@@ -38,6 +38,7 @@ export function mergeAppState(
       memory: { ...base.progress.memory, ...(parsed.progress?.memory || {}) },
       heart: { ...base.progress.heart, ...(parsed.progress?.heart || {}) },
       creative: { ...base.progress.creative, ...(parsed.progress?.creative || {}) },
+      letters: { ...base.progress.letters, ...(parsed.progress?.letters || {}) },
     },
     completedExploreIds: Array.isArray(parsed.completedExploreIds)
       ? parsed.completedExploreIds
@@ -45,6 +46,9 @@ export function mergeAppState(
     completedHeartIds: Array.isArray(parsed.completedHeartIds)
       ? parsed.completedHeartIds
       : base.completedHeartIds,
+    masteredLetterIds: Array.isArray(parsed.masteredLetterIds)
+      ? parsed.masteredLetterIds
+      : base.masteredLetterIds,
     creativeDrawingsCount:
       typeof parsed.creativeDrawingsCount === 'number'
         ? parsed.creativeDrawingsCount
@@ -53,6 +57,20 @@ export function mergeAppState(
       typeof parsed.palestineTripsCompleted === 'number'
         ? parsed.palestineTripsCompleted
         : base.palestineTripsCompleted,
+    savingsGoalId:
+      parsed.savingsGoalId === null || typeof parsed.savingsGoalId === 'string'
+        ? parsed.savingsGoalId
+        : base.savingsGoalId,
+    customRewards: Array.isArray(parsed.customRewards)
+      ? parsed.customRewards
+      : base.customRewards,
+    purchasedCoupons: Array.isArray(parsed.purchasedCoupons)
+      ? parsed.purchasedCoupons
+      : base.purchasedCoupons,
+    redeemedCouponsCount:
+      typeof parsed.redeemedCouponsCount === 'number'
+        ? parsed.redeemedCouponsCount
+        : base.redeemedCouponsCount,
     missions:
       Array.isArray(parsed.missions) && parsed.missions.length > 0
         ? parsed.missions

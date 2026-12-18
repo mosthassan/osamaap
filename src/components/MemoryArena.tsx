@@ -180,7 +180,7 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
             type="button"
             onClick={() => {
               if (subMode === 'cards') {
-                void playAudio('memory_cards_intro', 'اقلب بطاقتين متشابهتين لتفوز بالنجوم!', true);
+                void playAudio('memory_cards_intro', 'اقلب بطاقتين متشابهتين لتفوز بالعملات الذهبية!', true);
               } else if (dPhase === 'memorize') {
                 void playAudio(
                   'memory_disappeared_memorize',
@@ -411,7 +411,7 @@ export const MemoryArena: React.FC<MemoryArenaProps> = ({
         visible={celebrationStars !== null}
         starsEarned={celebrationStars ?? 0}
         title="تركيز بطل خارق!"
-        subtitle="فزت بنجوم جديدة من ملعب الذاكرة والتركيز!"
+        subtitle="فزت بعملات ذهبية جديدة من ملعب الذاكرة والتركيز!"
         onContinue={() => {
           if (subMode === 'cards') {
             resetCardGame();
